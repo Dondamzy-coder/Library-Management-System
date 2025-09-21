@@ -1,0 +1,57 @@
+package com.codewithdondamzy.librarymanagementsystem.Controller;
+
+import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateBookRequest;
+import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateLibraryCategoryRequest;
+import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateUserRequest;
+import com.codewithdondamzy.librarymanagementsystem.service.BookService;
+import com.codewithdondamzy.librarymanagementsystem.service.LibraryCategoryService;
+import com.codewithdondamzy.librarymanagementsystem.service.UserService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/LibraryMgtSys")
+public class BookController {
+    private final BookService bookService;
+    private final LibraryCategoryService libraryCategoryService;
+    private final UserService userService;
+
+    public BookController(BookService bookService, LibraryCategoryService libraryCategoryService, UserService userService) {
+        this.bookService = bookService;
+        this.libraryCategoryService = libraryCategoryService;
+        this.userService = userService;
+    }
+
+    @PostMapping("/createBook")
+    public ResponseEntity<?> createBook(@RequestBody CreateBookRequest createBookRequest,CreateLibraryCategoryRequest createLibraryCategoryRequest) {
+        return ResponseEntity.ok(bookService.createBook(createBookRequest,createLibraryCategoryRequest));
+    }
+    @GetMapping("/getBookById/{id}")
+    public ResponseEntity<?> getBookById(@PathVariable Long id) {
+        return ResponseEntity.ok(bookService.getBookById(id));
+    }
+    @PutMapping("/updateBookById/{id}")
+    public ResponseEntity<?> updateBookById(@RequestBody CreateBookRequest createBookRequest,@PathVariable Long id) {
+        return ResponseEntity.ok(bookService.updateBookById(createBookRequest,id));
+    }
+    @DeleteMapping("/deleteBookById/{id}")
+    public ResponseEntity<?> deleteBook(@RequestBody CreateBookRequest createBookRequest,@PathVariable Long id) {
+        return ResponseEntity.ok(bookService.deleteBook(createBookRequest,id));
+    }
+    @GetMapping("/viewAvailableBooks")
+    public ResponseEntity<?> viewAvailableBooks() {
+        return ResponseEntity.ok(userService.viewAvailableBooks());
+    }
+    @GetMapping("/searchBook")
+    public ResponseEntity<?> searchBook(@RequestParam String keyword) {
+        return ResponseEntity.ok(bookService.searchBook(keyword));
+    }
+    @GetMapping("/getBookStatus/{id}")
+    public ResponseEntity<?> getBookStatus(@PathVariable Long id) {
+        return ResponseEntity.ok(bookService.getBookStatus(id));
+    }
+    @GetMapping("/reserveBook/{id}")
+    public ResponseEntity<?> reserveBook(@PathVariable Long id,@RequestBody CreateUserRequest createUserRequest) {
+        return ResponseEntity.ok(bookService.reserveBook(id,createUserRequest));
+    }
+}
