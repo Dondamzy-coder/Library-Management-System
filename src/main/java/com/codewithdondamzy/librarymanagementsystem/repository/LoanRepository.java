@@ -5,6 +5,7 @@ import com.codewithdondamzy.librarymanagementsystem.models.Loan;
 import com.codewithdondamzy.librarymanagementsystem.models.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 public interface LoanRepository extends JpaRepository<Loan, Long> {
@@ -17,4 +18,6 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
     Optional<Loan> findByBookAndUserAndReturnDateIsNull(Book book, User user);
 
     Optional<Loan> findLoanByUserPhoneNumber(String phoneNumber);
+
+    Optional<?> findLoanByReturnDate(LocalDate returnDate);
 }

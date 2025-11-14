@@ -5,6 +5,7 @@ import com.codewithdondamzy.librarymanagementsystem.dtos.Response.CreateLibraryR
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.DeleteLibraryResponse;
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.GetLibraryResponse;
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.UpdateLibraryResponse;
+import com.codewithdondamzy.librarymanagementsystem.models.Book;
 import com.codewithdondamzy.librarymanagementsystem.models.Library;
 import com.codewithdondamzy.librarymanagementsystem.repository.BookRepository;
 import com.codewithdondamzy.librarymanagementsystem.repository.LibraryRepository;
@@ -12,6 +13,7 @@ import com.codewithdondamzy.librarymanagementsystem.repository.UserRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class LibraryServiceImpl implements LibraryService {
@@ -27,51 +29,86 @@ public class LibraryServiceImpl implements LibraryService {
     @Override
     public CreateLibraryResponse createLibrary(CreateLibraryRequest createLibraryRequest) {
         CreateLibraryResponse createLibraryResponse = new CreateLibraryResponse();
-        Library library = new Library();
-        library.setLibraryName(createLibraryRequest.getLibraryName());
-        library.setLibraryCategory(createLibraryRequest.getLibraryCategories());
-        library.setUser(createLibraryRequest.getUsers());
-        library.setBook(createLibraryRequest.getBooks());
-        libraryRepository.save(library);
-        createLibraryResponse.setStatusCode(200);
-        createLibraryResponse.setMessage("Library created successfully");
-        createLibraryResponse.setLibraryInfo(library);
-        return createLibraryResponse;
+        try {
+            Optional<Library> existingLibrary = libraryRepository.findLibrariesByLibraryName(createLibraryRequest.getLibraryName());
+            if(existingLibrary.isPresent()) {
+                createLibraryResponse.setStatusCode(400);
+                createLibraryResponse.setMessage("Library with name " + createLibraryRequest.getLibraryName() + " already exists");
+                return createLibraryResponse;
+            }
+            Library library = Library.builder()
+                    .libraryName(createLibraryRequest.getLibraryName())
+                    .libraryCategory(createLibraryRequest.getLibraryCategories())
+                    .user(createLibraryRequest.getUsers())
+                    .book(createLibraryRequest.getBooks())
+                    .UUID(UUID.randomUUID().toString())
+                    .build();
+            libraryRepository.save(library);
+            createLibraryResponse.setStatusCode(200);
+            createLibraryResponse.setMessage("Library created successfully");
+            createLibraryResponse.setLibraryInfo(library);
+            return createLibraryResponse;
+        } catch (Exception e) {
+            e.printStackTrace();
+            createLibraryResponse.setStatusCode(500);
+            createLibraryResponse.setMessage("Internal server error");
+            return createLibraryResponse;
+        }
     }
+
 
     @Override
     public GetLibraryResponse getLibrary(Long id) {
         GetLibraryResponse getLibraryResponse = new GetLibraryResponse();
-        Optional<Library> existingLibrary = libraryRepository.findById(id);
-        if(existingLibrary.isEmpty()){
-            getLibraryResponse.setStatusCode(404);
-            getLibraryResponse.setMessage("Library not found");
-            return  getLibraryResponse;
+        try {
+            Optional<Library> existingLibrary = libraryRepository.findById(id);
+            if(existingLibrary.isEmpty()){
+                getLibraryResponse.setStatusCode(404);
+                getLibraryResponse.setMessage("Library not found");
+                return  getLibraryResponse;
+            }
+            Library library = existingLibrary.get();
+            getLibraryResponse.setStatusCode(200);
+            getLibraryResponse.setMessage("Library found successfully");
+            getLibraryResponse.setLibrary(library);
+            return getLibraryResponse;
+        } catch (Exception e) {
+            getLibraryResponse.setStatusCode(500);
+            getLibraryResponse.setMessage("Internal server error,please try again later");
+            return getLibraryResponse;
         }
-        Library library = existingLibrary.get();
-        getLibraryResponse.setStatusCode(200);
-        getLibraryResponse.setMessage("Library found successfully");
-        getLibraryResponse.setLibrary(library);
-        return getLibraryResponse;
     }
     @Override
     public UpdateLibraryResponse updateLibrary(CreateLibraryRequest createLibraryRequest, Long id) {
         UpdateLibraryResponse updateLibraryResponse = new UpdateLibraryResponse();
-        Optional<Library> existingLibrary = libraryRepository.findById(id);
-        if(existingLibrary.isEmpty()){
-            updateLibraryResponse.setStatusCode(404);
-            updateLibraryResponse.setMessage("Library not found");
-            return  updateLibraryResponse;
+        try {
+            Optional<Library> existingLibrary = libraryRepository.findById(id);
+            if(existingLibrary.isEmpty()){
+                updateLibraryResponse.setStatusCode(404);
+                updateLibraryResponse.setMessage("Library not found");
+                return  updateLibraryResponse;
+            }
+            Library libraryToUpdate = Library.builder()
+                    .libraryName(createLibraryRequest.getLibraryName())
+                    .libraryCategory(createLibraryRequest.getLibraryCategories())
+                    .user(createLibraryRequest.getUsers())
+                    .book(createLibraryRequest.getBooks())
+                    .UUID(UUID.randomUUID().toString())
+                    .build();
+//        Library libraryToUpdate = existingLibrary.get();
+//        libraryToUpdate.setLibraryName(createLibraryRequest.getLibraryName());
+//        libraryToUpdate.setLibraryCategory(createLibraryRequest.getLibraryCategories());
+//        libraryToUpdate.setUser(createLibraryRequest.getUsers());
+//        libraryToUpdate.setBook(createLibraryRequest.getBooks());
+            libraryRepository.save(libraryToUpdate);
+            updateLibraryResponse.setStatusCode(200);
+            updateLibraryResponse.setMessage("Library updated successfully");
+            return updateLibraryResponse;
+        } catch (Exception e) {
+            updateLibraryResponse.setStatusCode(500);
+            updateLibraryResponse.setMessage("An unexpected error occurred,please try again later");
+            return updateLibraryResponse;
         }
-        Library libraryToUpdate = existingLibrary.get();
-        libraryToUpdate.setLibraryName(createLibraryRequest.getLibraryName());
-        libraryToUpdate.setLibraryCategory(createLibraryRequest.getLibraryCategories());
-        libraryToUpdate.setUser(createLibraryRequest.getUsers());
-        libraryToUpdate.setBook(createLibraryRequest.getBooks());
-        libraryRepository.save(libraryToUpdate);
-        updateLibraryResponse.setStatusCode(200);
-        updateLibraryResponse.setMessage("Library updated successfully");
-        return updateLibraryResponse;
     }
     @Override
     public DeleteLibraryResponse deleteLibrary(CreateLibraryRequest createLibraryRequest, Long Id) {

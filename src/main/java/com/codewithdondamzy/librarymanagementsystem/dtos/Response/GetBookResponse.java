@@ -15,4 +15,5 @@ public class GetBookResponse {
     private List<Book> bookList;
     private BookStatus status;
     private User user;
+    private Object Data;
 }

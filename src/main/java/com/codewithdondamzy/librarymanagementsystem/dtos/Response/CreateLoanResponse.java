@@ -10,6 +10,5 @@ public class CreateLoanResponse {
     private String message;
     private LocalDate loanDate;
     private LocalDate returnDate;
-    private Long userId;
     private String libraryCategory;
 }

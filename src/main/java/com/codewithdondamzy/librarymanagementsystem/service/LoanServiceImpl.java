@@ -7,13 +7,13 @@ import com.codewithdondamzy.librarymanagementsystem.dtos.Response.GetLoanRespons
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.UpdateLoanResponse;
 import com.codewithdondamzy.librarymanagementsystem.models.*;
 import com.codewithdondamzy.librarymanagementsystem.repository.*;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.Optional;
 
-@Slf4j
+import java.util.UUID;
+
 @Service
 public class LoanServiceImpl implements LoanService {
     private final LoanRepository loanRepository;
@@ -33,17 +33,46 @@ public class LoanServiceImpl implements LoanService {
 
     @Override
     public CreateLoanResponse createLoan(CreateLoanRequest createLoanRequest) {
+
         CreateLoanResponse createLoanResponse = new CreateLoanResponse();
         try {
-            Loan loan = new Loan();
-            loan.setLoanDate(LocalDate.now());
-            loan.setReturnDate(createLoanRequest.getReturnDate());
-            loan.setUserFirstName(createLoanRequest.getUserFirstName());
-            loan.setUserLastName(createLoanRequest.getUserLastName());
-            loan.setBookTitle(createLoanRequest.getBookTitle());
+            Optional<User> userToFind = userRepository.findUserById(createLoanRequest.getUserId());
+
+            Optional<Book> bookToFind = bookRepository.findBookById(createLoanRequest.getBookId());
+            if(bookToFind.isEmpty() && userToFind.isEmpty()) {
+                createLoanResponse.setStatusCode(400);
+                createLoanResponse.setMessage("Book or User not found,loan cannot be created!!");
+                return createLoanResponse;
+            }
+                User user = userToFind.get();
+                Book book = bookToFind.get();
+            Loan loan = Loan.builder()
+                    .loanDate(LocalDate.now())
+                    .returnDate(createLoanRequest.getReturnDate())
+                    .userFirstName(createLoanRequest.getUserFirstName())
+                    .userLastName(createLoanRequest.getUserLastName())
+                    .bookTitle(createLoanRequest.getBookTitle())
+                    .loanUUID(UUID.randomUUID().toString())
+                    .fineAmount(createLoanRequest.getFineAmount())
+                    .libraryCategory(createLoanRequest.getLibraryCategory())
+                    .book(book)
+                    .user(user)
+                    .isReturnedBook(false)
+                    .build();
+//            loan.setLoanDate(LocalDate.now());
+//            loan.setReturnDate(createLoanRequest.getReturnDate());
+//            loan.setUserFirstName(createLoanRequest.getUserFirstName());
+//            loan.setUserLastName(createLoanRequest.getUserLastName());
+//            loan.setBookTitle(createLoanRequest.getBookTitle());
+//            loan.setLoanUUID(UUID.randomUUID().toString());
+//            loan.setFineAmount(createLoanRequest.getFineAmount());
+//            loan.setLibraryCategory(createLoanRequest.getLibraryCategory());
             loanRepository.save(loan);
             createLoanResponse.setStatusCode(200);
             createLoanResponse.setMessage("Loan created successfully");
+            createLoanResponse.setLoanDate(LocalDate.now());
+            createLoanResponse.setReturnDate(createLoanRequest.getReturnDate());
+            createLoanResponse.setLibraryCategory(createLoanRequest.getLibraryCategory());
             return createLoanResponse;
         } catch (Exception e) {
             createLoanResponse.setStatusCode(400);
@@ -57,7 +86,7 @@ public class LoanServiceImpl implements LoanService {
         GetLoanResponse getLoanResponse = new GetLoanResponse();
         try {
             Optional<Loan> myLoan = loanRepository.findById(id);
-            if (myLoan.isPresent()) {
+            if(myLoan.isPresent()) {
                 Loan loanToGet = myLoan.get();
                 loanRepository.save(loanToGet);
                 getLoanResponse.setStatusCode(200);
@@ -139,7 +168,7 @@ public class LoanServiceImpl implements LoanService {
             return getLoanResponse;
         } catch (Exception e) {
             getLoanResponse.setStatusCode(400);
-            getLoanResponse.setMessage("Invalid user id for loan search!!");
+            getLoanResponse.setMessage("Invalid phone number for loan search!!");
             return getLoanResponse;
         }
     }
@@ -148,6 +177,9 @@ public class LoanServiceImpl implements LoanService {
     public UpdateLoanResponse updateLoanById(CreateLoanRequest createLoanRequest, Long id) {
         UpdateLoanResponse updateLoanResponse = new UpdateLoanResponse();
         try {
+            Optional<User> existingUser = userRepository.findUserById(createLoanRequest.getUserId());
+
+            Optional<Book> existingBook = bookRepository.findBookById(createLoanRequest.getBookId());
             Optional<Loan> existingLoan = loanRepository.findById(id);
             if (existingLoan.isEmpty()) {
                 updateLoanResponse.setStatusCode(404);
@@ -155,14 +187,20 @@ public class LoanServiceImpl implements LoanService {
                 return updateLoanResponse;
             }
             Loan loanToUpdate = existingLoan.get();
-            loanToUpdate.setLoanDate(createLoanRequest.getLoanDate());
+
+            loanToUpdate.setLoanDate(LocalDate.now());
             loanToUpdate.setReturnDate(createLoanRequest.getReturnDate());
             loanToUpdate.setUserFirstName(createLoanRequest.getUserFirstName());
             loanToUpdate.setUserLastName(createLoanRequest.getUserLastName());
             loanToUpdate.setBookTitle(createLoanRequest.getBookTitle());
+            loanToUpdate.setLibraryCategory(createLoanRequest.getLibraryCategory());
+            loanToUpdate.setBook(existingBook.get());
+            loanToUpdate.setUser(existingUser.get());
             loanRepository.save(loanToUpdate);
             updateLoanResponse.setStatusCode(200);
             updateLoanResponse.setMessage("Loan updated successfully");
+            updateLoanResponse.setLoanDate(LocalDate.now());
+            updateLoanResponse.setReturnDate(createLoanRequest.getReturnDate());
             return updateLoanResponse;
         } catch (Exception e) {
             updateLoanResponse.setStatusCode(400);
@@ -227,15 +265,45 @@ public class LoanServiceImpl implements LoanService {
     @Override
     public GetLoanResponse checkIfOverdue(Long id) {
         GetLoanResponse getLoanResponse = new GetLoanResponse();
-    Loan loan = loanRepository.findById(id).orElseThrow(() -> new RuntimeException("Loan not found"));
-    if (loan.getReturnDate().isAfter(LocalDate.now())) {
-        Fine fineToPay = new Fine();
-        fineToPay.setAmount(fineToPay.getAmount());
-        fineRepository.save(fineToPay);
-        getLoanResponse.setStatusCode(200);
-        getLoanResponse.setMessage("Fine added successfully");
+        Loan loan = loanRepository.findById(id).orElseThrow(() -> new RuntimeException("Loan not found"));
+        try {
+            if (loan.getReturnDate().isBefore(LocalDate.now())) {
+                getLoanResponse.setStatusCode(400);
+                getLoanResponse.setMessage("Return Date is in the future,Loan is not yet overdue");
+                return getLoanResponse;
+            }
+            if (loan.getReturnDate().isAfter(LocalDate.now())) {
+                Fine fineToPay = new Fine();
+                fineToPay.setAmount(fineToPay.getAmount());
+                fineRepository.save(fineToPay);
+                getLoanResponse.setStatusCode(200);
+                getLoanResponse.setMessage("Fine added successfully");
+                return getLoanResponse;
+            }
+        } catch (Exception e) {
+            getLoanResponse.setStatusCode(500);
+            getLoanResponse.setMessage("Invalid input!!Put in a correct date");
+            return getLoanResponse;
+        }
         return getLoanResponse;
     }
-        return getLoanResponse;
+
+    @Override
+    public GetLoanResponse getLoanByReturnDate(LocalDate returnDate) {
+        GetLoanResponse getLoanResponse = new GetLoanResponse();
+        try {
+            Optional<?> loanToGet = loanRepository.findLoanByReturnDate(returnDate);
+            if(loanToGet.isEmpty()|| returnDate.isAfter(LocalDate.now())) {
+                getLoanResponse.setStatusCode(404);
+                getLoanResponse.setMessage("Loan not found");
+            }
+            getLoanResponse.setStatusCode(200);
+            getLoanResponse.setMessage("Loan found successfully");
+            return getLoanResponse;
+        } catch (Exception e) {
+            getLoanResponse.setStatusCode(401);
+            getLoanResponse.setMessage("Unexpected error occur,try again");
+            return getLoanResponse;
+        }
     }
 }

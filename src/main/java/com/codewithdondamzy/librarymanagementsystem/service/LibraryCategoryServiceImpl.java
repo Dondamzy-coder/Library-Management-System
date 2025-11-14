@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -33,6 +34,7 @@ public class LibraryCategoryServiceImpl implements LibraryCategoryService {
         CreateLibraryCategoryResponse createLibraryCategoryResponse = new CreateLibraryCategoryResponse();
         LibraryCategory libraryCategory = new LibraryCategory();
         libraryCategory.setCategoryName(createLibraryCategoryRequest.getCategoryName());
+        libraryCategory.setLibraryCategoryUUID(UUID.randomUUID().toString());
 //        libraryCategory.setBook(createLibraryCategoryRequest.getBook());
         libraryCategoryRepository.save(libraryCategory);
         createLibraryCategoryResponse.setStatusCode(200);

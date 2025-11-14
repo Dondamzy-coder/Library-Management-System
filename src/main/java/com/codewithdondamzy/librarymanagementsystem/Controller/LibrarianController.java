@@ -10,7 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/LibraryMgtSys")
+@RequestMapping("/LibraryMgtSysTest")
 public class LibrarianController {
     private final LibrarianService librarianService;
     private final LibraryCategoryService libraryCategoryService;
@@ -51,8 +51,8 @@ public class LibrarianController {
         return ResponseEntity.ok(librarianService.receiveBook(userId,id));
        }
        @GetMapping("manageUsers")
-       public ResponseEntity<?> manageUsers(@PathVariable Long id) {
-        return ResponseEntity.ok(librarianService.manageUser(id));
+       public ResponseEntity<?> manageUsers(@RequestParam String emailAddress) {
+        return ResponseEntity.ok(librarianService.manageUser(emailAddress));
        }
        @GetMapping("/issueBookById{id}")
     public ResponseEntity<?> issueBook(@PathVariable Long id) {

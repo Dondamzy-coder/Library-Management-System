@@ -6,7 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/LibraryMgtSys")
+@RequestMapping("/LibraryMgtSysTest")
 public class LibraryController {
     private final LibraryService libraryService;
 

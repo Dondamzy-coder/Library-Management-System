@@ -24,7 +24,7 @@ public interface LibrarianService {
 
     GetLibrarianResponse receiveBook(Long userId,Long id);
 
-    GetLibrarianResponse manageUser(Long id);
+    GetLibrarianResponse manageUser(String emailAddress);
 
     GetLibrarianResponse issueBookById(Long id);
 
@@ -37,6 +37,8 @@ public interface LibrarianService {
     GetLibrarianResponse checkFine();
 
     GetLibrarianResponse organiseInventory(String category);
+
+    GetLibrarianResponse calculateFine(Long userId,Long fineId,Long loanId);
 
 //
 

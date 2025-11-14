@@ -19,5 +19,7 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     @Query("SELECT b FROM Book b WHERE " +
             "LOWER(b.title) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(b.author) LIKE LOWER(CONCAT('%', :keyword, '%'))")
-    List<Book> searchBookByKeyword(@Param("Keyword") String keyword);
+    List<Book> searchBookByKeyword(@Param("keyword") String keyword);
+
+    List<Book> searchBookByAuthor(@Param("author") String author);
 }

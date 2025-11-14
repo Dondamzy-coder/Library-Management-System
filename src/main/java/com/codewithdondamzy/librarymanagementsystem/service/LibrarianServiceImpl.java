@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class LibrarianServiceImpl implements LibrarianService {
@@ -23,24 +24,46 @@ public class LibrarianServiceImpl implements LibrarianService {
     private final LoanRepository loanRepository;
     private final UserRepository userRepository;
     private final LibraryCategoryRepository libraryCategoryRepository;
+    private final LibraryRepository libraryRepository;
     private FineRepository fineRepository;
 
-    public LibrarianServiceImpl(LibrarianRepository librarianRepository, BookRepository bookRepository, LoanRepository loanRepository, UserRepository userRepository, LibraryCategoryRepository libraryCategoryRepository) {
+    public LibrarianServiceImpl(LibrarianRepository librarianRepository, BookRepository bookRepository, LoanRepository loanRepository, UserRepository userRepository, LibraryCategoryRepository libraryCategoryRepository, LibraryRepository libraryRepository) {
         this.librarianRepository = librarianRepository;
         this.bookRepository = bookRepository;
         this.loanRepository = loanRepository;
         this.userRepository = userRepository;
         this.libraryCategoryRepository = libraryCategoryRepository;
+        this.libraryRepository = libraryRepository;
     }
 
     @Override
     public CreateLibrarianResponse createLibrarian(CreateLibrarianRequest createLibrarianRequest) {
         CreateLibrarianResponse createLibrarianResponse = new CreateLibrarianResponse();
-        Librarian librarian = new Librarian();
-        librarian.setFirstName(createLibrarianRequest.getFirstName());
-        librarian.setLastName(createLibrarianRequest.getLastName());
-        librarian.setEmail(createLibrarianRequest.getEmail());
-        librarian.setLibrary(createLibrarianRequest.getLibraryName());
+        Optional<Library> library = libraryRepository.findLibrariesByLibraryName(createLibrarianRequest.getLibraryName());
+        Optional<Librarian> newLibrarian = librarianRepository.findLibrarianByEmail(createLibrarianRequest.getEmail());
+        if(newLibrarian.isPresent()) {
+            createLibrarianResponse.setStatusCode(400);
+            createLibrarianResponse.setMessage("There is already a librarian with the same email address.");
+            return createLibrarianResponse;
+        }
+        if(library.isPresent()) {
+            createLibrarianResponse.setStatusCode(400);
+            createLibrarianResponse.setMessage("This library already exist and has a librarian");
+            return createLibrarianResponse;
+        }
+        Librarian librarian = Librarian.builder()
+                .firstName(createLibrarianRequest.getFirstName())
+                .lastName(createLibrarianRequest.getLastName())
+                .email(createLibrarianRequest.getEmail())
+                .password(createLibrarianRequest.getPassword())
+                .librarianUUID(UUID.randomUUID().toString())
+                .library(createLibrarianRequest.getLibraryName())
+                .build();
+//        librarian.setFirstName(createLibrarianRequest.getFirstName());
+//        librarian.setLastName(createLibrarianRequest.getLastName());
+//        librarian.setEmail(createLibrarianRequest.getEmail());
+//        librarian.setLibrary(createLibrarianRequest.getLibraryName());
+//        librarian.setLibrarianUUID(UUID.randomUUID().toString());
         createLibrarianResponse.setStatusCode(200);
         createLibrarianResponse.setMessage("Librarian created successfully!!");
         createLibrarianResponse.setLibrarianInfo(librarian);
@@ -110,11 +133,33 @@ public class LibrarianServiceImpl implements LibrarianService {
     @Override
     public CreateLibrarianResponse addBook(CreateBookRequest createBookRequest, CreateLibraryCategoryRequest createLibraryCategoryRequest) {
         CreateLibrarianResponse createLibrarianResponse = new CreateLibrarianResponse();
-        Book book = new Book();
-        book.setAuthor(createBookRequest.getAuthor());
-        book.setTitle(createBookRequest.getTitle());
-        book.setPublisher(createBookRequest.getPublisher());
-        book.setIsbn(createBookRequest.getIsbn());
+        Optional<Book> newBook = bookRepository.findBookByTitle(createBookRequest.getTitle());
+        Optional<LibraryCategory> bookLibraryCategory = libraryCategoryRepository.
+                findLibraryCategoriesByCategoryName(createLibraryCategoryRequest.getCategoryName());
+        if(newBook.isPresent()) {
+            createLibrarianResponse.setStatusCode(400);
+            createLibrarianResponse.setMessage("This book exist already in the library,cannot be added again");
+            return createLibrarianResponse;
+        }
+        if(bookLibraryCategory.isEmpty()) {
+            createLibrarianResponse.setStatusCode(400);
+            createLibrarianResponse.setMessage("This category exist already in the library");
+            return createLibrarianResponse;
+        }
+        LibraryCategory libraryCategory = bookLibraryCategory.get();
+        Book book = Book.builder()
+                .title(createBookRequest.getTitle())
+                .author(createBookRequest.getAuthor())
+                .publisher(createBookRequest.getPublisher())
+                .isbn(createBookRequest.getIsbn())
+                .edition(createBookRequest.getEdition())
+                .status(createBookRequest.getStatus())
+                .libraryCategory(libraryCategory)
+                .build();
+//        book.setAuthor(createBookRequest.getAuthor());
+//        book.setTitle(createBookRequest.getTitle());
+//        book.setPublisher(createBookRequest.getPublisher());
+//        book.setIsbn(createBookRequest.getIsbn());
         bookRepository.save(book);
         createLibrarianResponse.setStatusCode(200);
         createLibrarianResponse.setMessage("Book added successfully!!");
@@ -149,7 +194,7 @@ public class LibrarianServiceImpl implements LibrarianService {
             return getLibrarianResponse;
         }
 //        update book status
-        bookToReceive.setStatus(BookStatus.BORROWED);
+        bookToReceive.setStatus(BookStatus.AVAILABLE);
         bookRepository.save(bookToReceive);
 //        update user status
         getLibrarianResponse.setStatusCode(200);
@@ -158,13 +203,14 @@ public class LibrarianServiceImpl implements LibrarianService {
     }
 
     @Override
-    public GetLibrarianResponse manageUser(Long id) {
+    public GetLibrarianResponse manageUser(String emailAddress) {
         GetLibrarianResponse getLibrarianResponse = new GetLibrarianResponse();
-        User existingUser = userRepository.findById(id).orElseThrow(() -> new RuntimeException("User not found"));
+        User existingUser = userRepository.findUserByEmailAddress(emailAddress).orElseThrow(()
+                -> new RuntimeException("User not found"));
         if(!existingUser.getUserMembershipType().equals(UserMembershipType.STAFF) &&
                 existingUser.getUserMembershipType().equals(UserMembershipType.STUDENT)) {
             getLibrarianResponse.setStatusCode(404);
-            getLibrarianResponse.setMessage("User with id " + id + " not found");
+            getLibrarianResponse.setMessage("User with email " + emailAddress + " not found");
             return getLibrarianResponse;
         }
         existingUser.setUserMembershipType(UserMembershipType.GUEST);
@@ -290,14 +336,20 @@ public class LibrarianServiceImpl implements LibrarianService {
 
         getLibrarianResponse.setStatusCode(200);
         getLibrarianResponse.setMessage("Library inventory organized successfully!!");
+        getLibrarianResponse.setData(libraryCategory);
         return getLibrarianResponse;
+    }
+
+    @Override
+    public GetLibrarianResponse calculateFine(Long userId, Long fineId, Long loanId) {
+        return null;
     }
 
 //    @Override
 //    public GetLibrarianResponse calculateFine(Long userId,Long fineId,Long loanId) {
 //        GetLibrarianResponse getLibrarianResponse = new GetLibrarianResponse();
 //        Optional<User> user = userRepository.findById(userId);
-//        Fine fine = fineRepository.findById(fineId);
+//        Optional<Fine> fine = fineRepository.findById(fineId);
 //        Loan loan = loanRepository.findById(loanId).orElseThrow(()
 //                -> new RuntimeException("Loan with id " + loanId + " not found"));
 //        if(user.isPresent() && !fine.getUserId().getId().equals(user.get().getId())) {

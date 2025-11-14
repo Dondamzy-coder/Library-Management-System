@@ -12,4 +12,5 @@ public class GetLibrarianResponse {
     private Librarian librarian;
     private String bookTitle;
     private Loan loan;
+    private Object data;
 }

@@ -6,11 +6,14 @@ import com.codewithdondamzy.librarymanagementsystem.dtos.Response.CreateUserResp
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.DeleteUserResponse;
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.GetUserResponse;
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.UpdateUserResponse;
+import org.springframework.security.core.Authentication;
 
 public interface UserService {
     CreateUserResponse createUser(CreateUserRequest createUserRequest);
 
     CreateUserResponse userLogin(CreateUserLoginRequest createUserLoginRequest);
+
+    CreateUserResponse verifyUser(CreateUserLoginRequest createUserLoginRequest, Authentication authentication);
 
     GetUserResponse getUserById(Long id);
 
@@ -20,7 +23,7 @@ public interface UserService {
 
     GetUserResponse getAllUsers();
 
-    GetUserResponse borrowBookById(Long id);
+    GetUserResponse borrowBookByBookTitle(String bookTitle);
 
     GetUserResponse returnBookById(Long id);
 

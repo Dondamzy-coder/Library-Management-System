@@ -7,5 +7,6 @@ public enum UserMembershipType {
     STUDENT,
     STAFF,
     ADMIN,
-    GUEST
+    GUEST,
+    LIBRARIAN,
 }

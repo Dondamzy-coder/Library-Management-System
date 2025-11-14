@@ -6,6 +6,8 @@ import com.codewithdondamzy.librarymanagementsystem.dtos.Response.DeleteLoanResp
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.GetLoanResponse;
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.UpdateLoanResponse;
 
+import java.time.LocalDate;
+
 public interface LoanService {
     CreateLoanResponse createLoan(CreateLoanRequest createLoanRequest);
 
@@ -25,7 +27,7 @@ public interface LoanService {
 
     GetLoanResponse checkIfOverdue(Long id);
 
-
+    GetLoanResponse getLoanByReturnDate(LocalDate returnDate);
 
 
 }

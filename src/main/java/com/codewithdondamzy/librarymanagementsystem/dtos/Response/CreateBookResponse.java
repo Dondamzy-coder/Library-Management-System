@@ -8,6 +8,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 public class CreateBookResponse {
     private int statusCode;
     private String message;
-    private Book bookInfo;
+    private Object data;
+    private String edition;
 
 }

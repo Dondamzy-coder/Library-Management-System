@@ -12,11 +12,13 @@ public interface BookService {
 
     UpdateBookResponse updateBookById(CreateBookRequest createBookRequest,Long id);
 
-    DeleteBookResponse deleteBook(CreateBookRequest createBookRequest, Long id);
+    DeleteBookResponse deleteBook( Long id);
 
     GetUserResponse viewAvailableBooks();
 
     GetBookResponse searchBook(String keyword);
+
+    GetBookResponse searchBookByKeyword(String author);
 
     GetBookResponse getBookStatus(Long id);
 
