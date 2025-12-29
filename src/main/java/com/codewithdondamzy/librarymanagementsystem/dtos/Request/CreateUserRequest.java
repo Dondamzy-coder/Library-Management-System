@@ -3,6 +3,8 @@ package com.codewithdondamzy.librarymanagementsystem.dtos.Request;
 import com.codewithdondamzy.librarymanagementsystem.models.Book;
 import com.codewithdondamzy.librarymanagementsystem.models.Library;
 import com.codewithdondamzy.librarymanagementsystem.models.UserMembershipType;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -27,8 +29,11 @@ public class CreateUserRequest {
     private Library library;
 //    private List<Book> browsingHistory;
     private UserMembershipType userMembershipType;
+    @Enumerated(value = EnumType.STRING)
     private Boolean isPaidFine = false;
+    @Enumerated(value = EnumType.STRING)
     private String lastFinePaidDate = null;
+    @Enumerated(value = EnumType.STRING)
     private Double lastFineAmount = null;
 
     public String getPassword() {

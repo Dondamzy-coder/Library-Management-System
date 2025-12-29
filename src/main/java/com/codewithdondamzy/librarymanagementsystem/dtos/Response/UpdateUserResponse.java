@@ -7,5 +7,5 @@ import lombok.Data;
 public class UpdateUserResponse {
     private int statusCode;
     private String message;
-    private User user;
+    private Object data;
 }

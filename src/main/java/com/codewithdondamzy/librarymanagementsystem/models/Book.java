@@ -1,12 +1,15 @@
 package com.codewithdondamzy.librarymanagementsystem.models;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.util.List;
 
 @Data
 @Entity
@@ -27,12 +30,22 @@ public class Book {
     private String author;
     private String publisher;
     private String isbn;
+    @Enumerated(EnumType.STRING)
     private BookStatus status = BookStatus.AVAILABLE;
     private String edition;
     @ManyToOne
-    @JoinColumn(name = "libraryCategory_id")
-    private LibraryCategory libraryCategory;
+    @JsonBackReference("category-book")
+    @JoinColumn(name = "category_id")
+    private LibraryCategory category;
     @Column(nullable = false)
     private boolean available;
     private String bookUUID;
+    @ManyToOne
+    @JoinColumn(name = "library_id")
+    private Library library;
+
+    @OneToMany(mappedBy = "book")
+    @JsonIgnore
+    private List<Loan> loan;
+
 }

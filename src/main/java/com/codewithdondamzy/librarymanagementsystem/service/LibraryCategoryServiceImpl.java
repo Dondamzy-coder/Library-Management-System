@@ -73,22 +73,32 @@ public class LibraryCategoryServiceImpl implements LibraryCategoryService {
     }
 
     @Override
-    public UpdateLibraryCategoryResponse updateLibraryCategoryById(CreateLibraryCategoryRequest createLibraryCategoryRequest,Long id) {
+    public UpdateLibraryCategoryResponse updateLibraryCategoryById(CreateLibraryCategoryRequest createLibraryCategoryRequest,
+                                                                   Long id,Long libraryId) {
         UpdateLibraryCategoryResponse updateLibraryCategoryResponse = new UpdateLibraryCategoryResponse();
-        Optional<LibraryCategory> libraryCategory = libraryCategoryRepository.findById(id);
-        if(libraryCategory.isEmpty()) {
-            updateLibraryCategoryResponse.setStatusCode(404);
-            updateLibraryCategoryResponse.setMessage("Library Category Not Found");
-            updateLibraryCategoryResponse.setLibraryCategory(null);
+        try {
+            Optional<LibraryCategory> libraryCategory = libraryCategoryRepository.findByIdAndLibrary_Id(id,libraryId);
+            if(libraryCategory.isEmpty()) {
+                updateLibraryCategoryResponse.setStatusCode(404);
+                updateLibraryCategoryResponse.setMessage("Sorry!!,Library Category does not belong to this library and it does not exist");
+                updateLibraryCategoryResponse.setLibraryCategory(null);
+                return updateLibraryCategoryResponse;
+            }
+            LibraryCategory categoryToUpdate = libraryCategory.get();
+            categoryToUpdate.setCategoryName(createLibraryCategoryRequest.getCategoryName());
+            categoryToUpdate.setLibraryCategoryUUID(UUID.randomUUID().toString());
+            libraryCategoryRepository.save(categoryToUpdate);
+//        categoryToUpdate.setBook(createLibraryCategoryRequest.getBook());
+            updateLibraryCategoryResponse.setStatusCode(200);
+            updateLibraryCategoryResponse.setMessage("Library Category Updated");
+            updateLibraryCategoryResponse.setLibraryCategory(categoryToUpdate);
+            return updateLibraryCategoryResponse;
+        } catch (Exception e) {
+            e.printStackTrace();
+            updateLibraryCategoryResponse.setMessage("There is a problem with the server,try again later!!");
+            updateLibraryCategoryResponse.setStatusCode(500);
             return updateLibraryCategoryResponse;
         }
-        LibraryCategory categoryToUpdate = libraryCategory.get();
-        categoryToUpdate.setCategoryName(createLibraryCategoryRequest.getCategoryName());
-//        categoryToUpdate.setBook(createLibraryCategoryRequest.getBook());
-        updateLibraryCategoryResponse.setStatusCode(200);
-        updateLibraryCategoryResponse.setMessage("Library Category Updated");
-        updateLibraryCategoryResponse.setLibraryCategory(categoryToUpdate);
-        return updateLibraryCategoryResponse;
     }
 
     @Override
@@ -130,7 +140,7 @@ public class LibraryCategoryServiceImpl implements LibraryCategoryService {
         GetLibraryCategoryResponse getLibraryCategoryResponse = new GetLibraryCategoryResponse();
         List<Book> bookList = bookRepository.findAll();
         for(Book book : bookList) {
-            book.getLibraryCategory().setCategoryName(book.getLibraryCategory().getCategoryName());
+            book.getCategory().setCategoryName(book.getCategory().getCategoryName());
             bookRepository.save(book);
             getLibraryCategoryResponse.setStatusCode(200);
             getLibraryCategoryResponse.setMessage("Book in Library Category Found");

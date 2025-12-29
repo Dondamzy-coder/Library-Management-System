@@ -7,4 +7,5 @@ import lombok.Setter;
 public enum BookStatus {
     AVAILABLE,
     BORROWED,
+    RESERVED
 }

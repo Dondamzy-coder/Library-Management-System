@@ -4,13 +4,8 @@ import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateBookReque
 import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateLibraryCategoryRequest;
 import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateUserRequest;
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.*;
-import com.codewithdondamzy.librarymanagementsystem.models.Book;
-import com.codewithdondamzy.librarymanagementsystem.models.BookStatus;
-import com.codewithdondamzy.librarymanagementsystem.models.LibraryCategory;
-import com.codewithdondamzy.librarymanagementsystem.models.User;
-import com.codewithdondamzy.librarymanagementsystem.repository.BookRepository;
-import com.codewithdondamzy.librarymanagementsystem.repository.LibraryCategoryRepository;
-import com.codewithdondamzy.librarymanagementsystem.repository.UserRepository;
+import com.codewithdondamzy.librarymanagementsystem.models.*;
+import com.codewithdondamzy.librarymanagementsystem.repository.*;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -23,11 +18,13 @@ public class BookServiceImpl implements BookService {
     private final BookRepository bookRepository;
     private final LibraryCategoryRepository libraryCategoryRepository;
     private  final UserRepository userRepository;
+    private final LibraryRepository libraryRepository;
 
-    public BookServiceImpl(BookRepository  bookRepository, LibraryCategoryRepository libraryCategoryRepository, UserRepository userRepository) {
+    public BookServiceImpl(BookRepository  bookRepository, LibraryCategoryRepository libraryCategoryRepository, UserRepository userRepository, LibraryRepository libraryRepository, LoanRepository loanRepository) {
         this.bookRepository = bookRepository;
         this.libraryCategoryRepository = libraryCategoryRepository;
         this.userRepository = userRepository;
+        this.libraryRepository = libraryRepository;
     }
 
     @Override
@@ -36,6 +33,7 @@ public class BookServiceImpl implements BookService {
         try {
             Optional<User> bookUser = userRepository.findById(createBookRequest.getUserId());
             Optional<Book> bookToCreate = bookRepository.findBookByTitle(createBookRequest.getTitle());
+            Optional<Library> library = libraryRepository.findLibrariesByLibraryName(createBookRequest.getLibraryName());
             LibraryCategory libraryCategory = libraryCategoryRepository.findById(createBookRequest.getLibraryCategoryId())
                     .orElseThrow(() -> new RuntimeException("Category not found"));
             if(bookUser.isEmpty()){
@@ -46,8 +44,15 @@ public class BookServiceImpl implements BookService {
             if(bookToCreate.isPresent()) {
                 createBookResponse.setStatusCode(404);
                 createBookResponse.setMessage("Book already exists");
+                createBookResponse.setData(bookToCreate);
                 return createBookResponse;
             }
+            if(library.isEmpty()) {
+                createBookResponse.setStatusCode(404);
+                createBookResponse.setMessage("Library does not exist");
+                return createBookResponse;
+            }
+            Library libraryToCreate = library.get();
             User user = bookUser.get();
             Book book = Book.builder()
                     .title(createBookRequest.getTitle())
@@ -55,11 +60,12 @@ public class BookServiceImpl implements BookService {
                     .publisher(createBookRequest.getPublisher())
                     .bookUUID(UUID.randomUUID().toString())
                     .isbn(createBookRequest.getIsbn())
+                    .library(libraryToCreate)
                     .status(createBookRequest.getStatus())
                     .user(user)
      //               .user(createBookRequest.getUser())
                     .available(true)
-                    .libraryCategory(libraryCategory)
+                    .category(libraryCategory)
                     .edition(createBookRequest.getEdition())
                     .build();
 //        Book book = new Book();
@@ -108,29 +114,36 @@ public class BookServiceImpl implements BookService {
     @Override
     public UpdateBookResponse updateBookById(CreateBookRequest createBookRequest, Long id) {
         UpdateBookResponse updateBookResponse = new UpdateBookResponse();
-        LibraryCategory libraryCategory = libraryCategoryRepository.findById(createBookRequest.getLibraryCategoryId())
-                .orElseThrow(() -> new RuntimeException("Category not found"));
-        User existingUser = userRepository.findById(createBookRequest.getUserId()).orElseThrow(()
-                -> new RuntimeException("User not found"));
-        Book existingBook = bookRepository.findById(id).orElseThrow(() -> new RuntimeException("Book not found"));
+        try {
+            LibraryCategory libraryCategory = libraryCategoryRepository.findById(createBookRequest.getLibraryCategoryId())
+                    .orElseThrow(() -> new RuntimeException("Category not found"));
+            User existingUser = userRepository.findById(createBookRequest.getUserId()).orElseThrow(()
+                    -> new RuntimeException("User not found"));
+            Book existingBook = bookRepository.findById(id).orElseThrow(() -> new RuntimeException("Book not found"));
 
-        Book bookToUpdate = Book.builder()
-                .title(createBookRequest.getTitle())
-                .author(createBookRequest.getAuthor())
-                .bookUUID(UUID.randomUUID().toString())
-                .publisher(createBookRequest.getPublisher())
-                .isbn(createBookRequest.getIsbn())
-                .status(createBookRequest.getStatus())
-                .available(true)
-                .user(existingUser)
-                .edition(createBookRequest.getEdition())
-                .libraryCategory(libraryCategory)
-                .build();
-        bookRepository.save(bookToUpdate);
-        updateBookResponse.setStatusCode(200);
-        updateBookResponse.setMessage("Book updated successfully");
-        updateBookResponse.setBook(bookToUpdate);
-        return updateBookResponse;
+            Book bookToUpdate = Book.builder()
+                    .title(createBookRequest.getTitle())
+                    .author(createBookRequest.getAuthor())
+                    .bookUUID(UUID.randomUUID().toString())
+                    .publisher(createBookRequest.getPublisher())
+                    .isbn(createBookRequest.getIsbn())
+                    .status(createBookRequest.getStatus())
+                    .available(true)
+                    .user(existingUser)
+                    .edition(createBookRequest.getEdition())
+                    .category(libraryCategory)
+                    .build();
+            bookRepository.save(bookToUpdate);
+            updateBookResponse.setStatusCode(200);
+            updateBookResponse.setMessage("Book updated successfully");
+            updateBookResponse.setBook(bookToUpdate);
+            return updateBookResponse;
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+            updateBookResponse.setStatusCode(500);
+            updateBookResponse.setMessage("unexpected error occur,try again later!!!");
+            return updateBookResponse;
+        }
     }
 
     @Override
@@ -232,21 +245,37 @@ public class BookServiceImpl implements BookService {
     }
 
     @Override
-    public GetBookResponse reserveBook(Long id, CreateUserRequest createUserRequest) {
+    public GetBookResponse reserveBook(Long id,Long userId) {
         GetBookResponse getBookResponse = new GetBookResponse();
-        Optional<Book> book = bookRepository.findBookById(id);
-        if(book.isEmpty()){
-            getBookResponse.setStatusCode(400);
-            getBookResponse.setMessage("Book not found,cannot be reserved!");
+        try {
+            Optional<Book> book = bookRepository.findBookById(id);
+            Optional<User> user = userRepository.findUserById(userId);
+            if(book.isEmpty() || user.isEmpty()){
+                getBookResponse.setStatusCode(400);
+                getBookResponse.setMessage("Book or user not found,cannot be reserved!");
+                return getBookResponse;
+            }
+            Book bookToReserve = book.get();
+            User userToReserve = user.get();
+            if(!bookToReserve.getStatus().equals(BookStatus.AVAILABLE)) {
+                getBookResponse.setStatusCode(400);
+                getBookResponse.setMessage("Book is currently not available for reservation!!");
+                return getBookResponse;
+            }
+            bookToReserve.setStatus(BookStatus.RESERVED);
+            bookToReserve.setUser(userToReserve);
+            bookRepository.save(bookToReserve);
+            getBookResponse.setStatusCode(200);
+            getBookResponse.setMessage("Book has been reserved successfully for " + userToReserve.getFirstName());
+            getBookResponse.setUser(userToReserve);
+            getBookResponse.setBook(bookToReserve);
+            return getBookResponse;
+        } catch (Exception e) {
+            e.printStackTrace();
+            getBookResponse.setStatusCode(500);
+            getBookResponse.setMessage("Something unexpected happened,please try again later");
             return getBookResponse;
         }
-        if(book.get().getStatus().equals(BookStatus.AVAILABLE)) {
-            User user = new User();
-            getBookResponse.setStatusCode(200);
-            getBookResponse.setMessage("Book has been reserved successfully for " + user);
-            getBookResponse.setUser(user);
-        }
-        return getBookResponse;
     }
     @Override
     public GetBookResponse returnBook(Long id) {

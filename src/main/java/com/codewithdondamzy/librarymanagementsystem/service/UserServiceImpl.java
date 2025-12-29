@@ -4,29 +4,27 @@ package com.codewithdondamzy.librarymanagementsystem.service;
 import com.codewithdondamzy.librarymanagementsystem.Config.JwtService;
 import com.codewithdondamzy.librarymanagementsystem.Config.UserPrincipal;
 import com.codewithdondamzy.librarymanagementsystem.Utils.AppConfig;
-import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateUserLoginRequest;
-import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateUserRequest;
-import com.codewithdondamzy.librarymanagementsystem.dtos.Response.CreateUserResponse;
-import com.codewithdondamzy.librarymanagementsystem.dtos.Response.DeleteUserResponse;
-import com.codewithdondamzy.librarymanagementsystem.dtos.Response.GetUserResponse;
-import com.codewithdondamzy.librarymanagementsystem.dtos.Response.UpdateUserResponse;
+import com.codewithdondamzy.librarymanagementsystem.dtos.Request.*;
+import com.codewithdondamzy.librarymanagementsystem.dtos.Response.*;
 import com.codewithdondamzy.librarymanagementsystem.models.*;
-import com.codewithdondamzy.librarymanagementsystem.repository.BookRepository;
-import com.codewithdondamzy.librarymanagementsystem.repository.LibraryRepository;
-import com.codewithdondamzy.librarymanagementsystem.repository.LoanRepository;
-import com.codewithdondamzy.librarymanagementsystem.repository.UserRepository;
+import com.codewithdondamzy.librarymanagementsystem.repository.*;
 //import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import jakarta.mail.MessagingException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+import java.util.stream.Collectors;
 
+import static java.time.temporal.ChronoUnit.DAYS;
+
+@Slf4j
 @Service
 public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
@@ -38,9 +36,11 @@ public class UserServiceImpl implements UserService {
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
     private final UserDetailsService userDetailsService;
+    private final LibraryCategoryRepository libraryCategoryRepository;
+    private final FineRepository fineRepository;
 //    private final EmailValidator emailValidator;
 
-    public UserServiceImpl(UserRepository userRepository, BookRepository bookRepository, LoanRepository loanRepository, AppConfig appConfig, EmailService emailService, LibraryRepository libraryRepository, LibraryRepository libraryRepository1, JwtService jwtService, AuthenticationManager authenticationManager, UserDetailsService userDetailsService) {
+    public UserServiceImpl(UserRepository userRepository, BookRepository bookRepository, LoanRepository loanRepository, AppConfig appConfig, EmailService emailService, LibraryRepository libraryRepository, LibraryRepository libraryRepository1, JwtService jwtService, AuthenticationManager authenticationManager, UserDetailsService userDetailsService, LibraryCategoryRepository libraryCategoryRepository, FineRepository fineRepository) {
         this.userRepository = userRepository;
         this.bookRepository = bookRepository;
         this.loanRepository = loanRepository;
@@ -52,6 +52,8 @@ public class UserServiceImpl implements UserService {
         this.jwtService = jwtService;
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
+        this.libraryCategoryRepository = libraryCategoryRepository;
+        this.fineRepository = fineRepository;
     }
 
     @Override
@@ -111,48 +113,49 @@ public class UserServiceImpl implements UserService {
     @Override
     public CreateUserResponse userLogin(CreateUserLoginRequest createUserLoginRequest) {
         CreateUserResponse createUserResponse = new CreateUserResponse();
-            try {
-                // 🔐 Authenticate credentials using Spring Security
-                authenticationManager.authenticate(
-                        new UsernamePasswordAuthenticationToken(
-                                createUserLoginRequest.getUsername(),
-                                createUserLoginRequest.getPassword()
-                        )
-                );
+        try {
+            // 🔐 Authenticate credentials using Spring Security
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            createUserLoginRequest.getUsername(),
+                            createUserLoginRequest.getPassword()
+                    )
+            );
 
-                // ✅ Find a user after successful authentication
-                Optional<User> user = userRepository.findUserByUserName(createUserLoginRequest.getUsername());
-                if (user.isEmpty()) {
-                    createUserResponse.setStatusCode(404);
-                    createUserResponse.setMessage("User not found!");
-                    return createUserResponse;
-                }
-                User loggedInUser = user.get();
-                // 🎟️ Generate JWT token
-                System.out.println("User Membership Type: " + loggedInUser.getUserMembershipType());
-                String token = jwtService.generateToken(new UserPrincipal(loggedInUser));
-                createUserResponse.setStatusCode(200);
-                createUserResponse.setMessage("Login successful!");
-                createUserResponse.setToken(token);
-                return createUserResponse;
-
-            } catch (Exception e) {
-                e.printStackTrace();
-                createUserResponse.setStatusCode(401);
-                createUserResponse.setMessage("Invalid credentials, please check your email or password.");
+            // ✅ Find a user after successful authentication
+            Optional<User> user = userRepository.findUserByUserName(createUserLoginRequest.getUsername());
+            if (user.isEmpty()) {
+                createUserResponse.setStatusCode(404);
+                createUserResponse.setMessage("User not found!");
                 return createUserResponse;
             }
+            User loggedInUser = user.get();
+            // 🎟️ Generate JWT token
+            System.out.println("User Membership Type: " + loggedInUser.getUserMembershipType());
+            String token = jwtService.generateToken(new UserPrincipal(loggedInUser));
+            createUserResponse.setStatusCode(200);
+            createUserResponse.setMessage("Login successful!");
+            createUserResponse.setToken(token);
+            createUserResponse.setData(loggedInUser);
+            return createUserResponse;
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            createUserResponse.setStatusCode(401);
+            createUserResponse.setMessage("Invalid credentials, please check your email or password.");
+            return createUserResponse;
         }
+    }
 
 
     @Override
     public CreateUserResponse verifyUser(CreateUserLoginRequest createUserLoginRequest, Authentication authentication) {
         CreateUserResponse createUserResponse = new CreateUserResponse();
-         authentication = authenticationManager.authenticate(new
+        authentication = authenticationManager.authenticate(new
                 UsernamePasswordAuthenticationToken(
                 createUserLoginRequest.getUsername(),
                 createUserLoginRequest.getPassword()));
-        if(!authentication.isAuthenticated()) {
+        if (!authentication.isAuthenticated()) {
             createUserResponse.setStatusCode(401);
             createUserResponse.setMessage("Invalid Credentials, email or password incorrect!!");
             return createUserResponse;
@@ -186,22 +189,34 @@ public class UserServiceImpl implements UserService {
         UpdateUserResponse updateUserResponse = new UpdateUserResponse();
         try {
             Optional<User> existingUser = userRepository.findById(id);
+            Optional<Library> existingLibrary = libraryRepository.findById(createUserRequest.getLibrary().getId());
             if (existingUser.isEmpty()) {
                 updateUserResponse.setStatusCode(404);
                 updateUserResponse.setMessage("User not found");
                 return updateUserResponse;
             }
+            if(existingLibrary.isEmpty()) {
+                updateUserResponse.setStatusCode(404);
+                updateUserResponse.setMessage("Library not found");
+                return updateUserResponse;
+            }
+
+            Library library = existingLibrary.get();
             User userToUpdate = existingUser.get();
             userToUpdate.setFirstName(createUserRequest.getFirstName());
             userToUpdate.setLastName(createUserRequest.getLastName());
             userToUpdate.setEmailAddress(createUserRequest.getEmailAddress());
             userToUpdate.setPhoneNumber(createUserRequest.getPhoneNumber());
+            userToUpdate.setFineAmount(createUserRequest.getLastFineAmount());
+            userToUpdate.setLastFinePaidDate(createUserRequest.getLastFinePaidDate());
+            userToUpdate.setLibrary(library);
             userRepository.save(userToUpdate);
             updateUserResponse.setStatusCode(200);
             updateUserResponse.setMessage("User updated successfully");
-            updateUserResponse.setUser(userToUpdate);
+            updateUserResponse.setData(userToUpdate);
             return updateUserResponse;
         } catch (Exception e) {
+            e.printStackTrace();
             updateUserResponse.setStatusCode(500);
             updateUserResponse.setMessage("Error updating user");
             return updateUserResponse;
@@ -235,10 +250,10 @@ public class UserServiceImpl implements UserService {
         GetUserResponse getUserResponse = new GetUserResponse();
         try {
             List<User> users = userRepository.findAll();
-            userRepository.saveAll(users);
             if (users.isEmpty()) {
                 getUserResponse.setStatusCode(404);
                 getUserResponse.setMessage("Users not found");
+                getUserResponse.setData(null);
                 return getUserResponse;
             }
             getUserResponse.setStatusCode(200);
@@ -246,35 +261,58 @@ public class UserServiceImpl implements UserService {
             getUserResponse.setData(users);
             return getUserResponse;
         } catch (Exception e) {
-            getUserResponse.setStatusCode(404);
-            getUserResponse.setMessage("Users not found");
+            getUserResponse.setStatusCode(500);
+            getUserResponse.setMessage("Unexpected error occur try again later!!");
             return getUserResponse;
         }
     }
 
     @Override
-    public GetUserResponse borrowBookByBookTitle(String title) {
+    public GetUserResponse borrowBookByBookTitle(String title, Authentication authentication) {
         GetUserResponse getUserResponse = new GetUserResponse();
-        Optional<Book> existingBook = bookRepository.findBookByTitle(title);
         try {
+            String userName = authentication.getName();
+            Optional<Book> existingBook = bookRepository.findBookByTitle(title);
+            Optional<User> existingUser = userRepository.findUserByUserName(userName);
             if (existingBook.isEmpty()) {
                 getUserResponse.setStatusCode(404);
-                getUserResponse.setMessage("Book with title "+ title + " not found");
+                getUserResponse.setMessage("Book with title " + title + " not found");
                 return getUserResponse;
             }
+            if (existingUser.isEmpty()) {
+                getUserResponse.setStatusCode(404);
+                getUserResponse.setMessage("User with username " + userName + " not found");
+                return getUserResponse;
+            }
+            User user = existingUser.get();
             Book bookToBorrow = existingBook.get();
             if (!bookToBorrow.isAvailable()) {
                 getUserResponse.setStatusCode(400);
                 getUserResponse.setMessage("Book borrowed already");
                 return getUserResponse;
             }
+            Loan loan = new Loan();
+            loan.setUser(user);
+            loan.setBook(bookToBorrow);
+            loan.setLoanDate(LocalDate.now());
+            loan.setReturnDate(LocalDate.now().plusDays(3));
+            loan.setLoanUUID(UUID.randomUUID().toString());
+            loan.setBookTitle(bookToBorrow.getTitle());
+            loan.setUserFirstName(user.getFirstName());
+            loan.setUserLastName(user.getLastName());
+            loan.setFineAmount(user.getFineAmount());
+            loan.setLibraryCategory(String.valueOf(bookToBorrow.getCategory()));
+            loan.setReturnedBook(false);
             bookToBorrow.setAvailable(false);
+            bookToBorrow.setStatus(BookStatus.BORROWED);
             bookRepository.save(bookToBorrow);
+            loanRepository.save(loan);
             getUserResponse.setStatusCode(200);
             getUserResponse.setMessage("Book borrowed successfully");
             getUserResponse.setData(bookToBorrow);
             return getUserResponse;
         } catch (Exception e) {
+            e.printStackTrace();
             getUserResponse.setStatusCode(500);
             getUserResponse.setMessage("An unexpected error occurred,please try again later");
             return getUserResponse;
@@ -282,27 +320,58 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public GetUserResponse returnBookById(Long id) {
-        GetUserResponse getUserResponse = new GetUserResponse();
+    public GetUserResponse returnBookById(Long bookId, Authentication authentication) {
+        GetUserResponse response = new GetUserResponse();
         try {
-            Optional<Book> existingBook = bookRepository.findById(id);
-            if (existingBook.isEmpty()) {
-                getUserResponse.setStatusCode(404);
-                getUserResponse.setMessage("Book not found");
-                return getUserResponse;
+            // 1. Get the logged-in user's name
+            String userName = authentication.getName();
+            // 2. Find user
+            User user = userRepository.findUserByUserName(userName)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            // 3. Find the book
+            Book book = bookRepository.findById(bookId)
+                    .orElseThrow(() -> new RuntimeException("Book not found"));
+            // 4. Find the loan belonging to THIS USER for THIS book
+            Optional<Loan> loan = loanRepository.findLoanByUser_UserNameAndBook_Id(user.getUserName(), bookId);
+            if (loan.isEmpty()) {
+                response.setStatusCode(404);
+                response.setMessage("Loan for user with username " + userName + "and book with id " + bookId + " not found");
+                return response;
             }
-            Book bookToReturn = existingBook.get();
-            bookRepository.save(bookToReturn);
-            getUserResponse.setStatusCode(200);
-            getUserResponse.setMessage("Book returned successfully");
-            getUserResponse.setData(bookToReturn);
-            return getUserResponse;
+//            (() -> new RuntimeException("You did not borrow this book"));
+            // 5. Mark the loan as returned
+            Loan loanToReturn = loan.get();
+            loanToReturn.setReturnedBook(true);
+            loanToReturn.setReturnDate(LocalDate.now());
+            loanRepository.save(loanToReturn);
+            // 6. Update book status
+            book.setAvailable(true);
+            book.setStatus(BookStatus.AVAILABLE);
+            bookRepository.save(book);
+
+            // 7. Check for overdue fine
+            if (loanToReturn.getReturnDate().isBefore(LocalDate.now())) {
+                long daysLate = DAYS.between(loanToReturn.getReturnDate(), LocalDate.now());
+                Fine fine = new Fine();
+                fine.setUser(user);
+                fine.setLoan(loanToReturn);
+                fine.setAmount(daysLate * 50); // example fine calculation
+                fine.setFineStatus(FineStatus.UNPAID);
+                fineRepository.save(fine);
+            }
+            // 8. Prepare response
+            response.setStatusCode(200);
+            response.setMessage("Book returned successfully");
+            response.setData(book);
+            return response;
+
         } catch (Exception e) {
-            getUserResponse.setStatusCode(500);
-            getUserResponse.setMessage("An unexpected error occurred,please try again later");
-            return getUserResponse;
+            response.setStatusCode(500);
+            response.setMessage("An unexpected error occurred");
+            return response;
         }
     }
+
 
     @Override
     public GetUserResponse viewAvailableBooks() {
@@ -388,21 +457,37 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public GetUserResponse viewBorrowingHistory(Long userId) {
+    public GetUserResponse viewBorrowingHistory(Long userId, Authentication authentication) {
         GetUserResponse getUserResponse = new GetUserResponse();
         Optional<User> user = userRepository.findUserById(userId);
-        if(user.isEmpty()) {
+        String emailAddress = authentication.getName();
+
+        if (user.isEmpty()) {
             getUserResponse.setStatusCode(404);
             getUserResponse.setMessage("User with id " + userId + " borrow history not found");
+            return getUserResponse;
         }
-//        List<String> history = new ArrayList<>();
-//////        for (Book book : user.get().getBrowsingHistory()) {
-////            history.add(book.getTitle());  // pick only the title of the book
-////        }
-////        getUserResponse.setStatusCode(200);
-////        getUserResponse.setMessage("User borrowing history updated successfully");
-////        return getUserResponse;
-        return null;
+        if (!user.get().getEmailAddress().equals(emailAddress)) {
+            getUserResponse.setStatusCode(400);
+            getUserResponse.setMessage("Sorry,you are not allowed to view another user's borrow history");
+            return getUserResponse;
+        }
+        List<Book> history = user.get().getBrowsingHistory();
+        if (history.isEmpty()) {
+            getUserResponse.setStatusCode(403);
+            getUserResponse.setMessage("User borrow history is empty!");
+            getUserResponse.setData(Collections.EMPTY_LIST);
+            return getUserResponse;
+        }
+        List<String> userHistory = new ArrayList<>();
+        for (Book book : history) {
+            userHistory.add(book.getTitle());
+            getUserResponse.setData(userHistory);// pick only the title of the book
+        }
+        getUserResponse.setStatusCode(200);
+        getUserResponse.setMessage("User borrowing history viewed successfully");
+        getUserResponse.setData(history);
+        return getUserResponse;
     }
 
 //    @Override
@@ -421,18 +506,362 @@ public class UserServiceImpl implements UserService {
 //    }
 
     @Override
-    public GetUserResponse payFine(Long id,Double fineAmount) {
+    public GetUserResponse payFine(Authentication authentication, Long fineId, Long loanId) {
         GetUserResponse getUserResponse = new GetUserResponse();
-        Optional<User> existingUser = userRepository.findById(id);
-        if(!(existingUser.isPresent() && existingUser.get().getFineAmount() >= fineAmount)) {
-            getUserResponse.setStatusCode(400);
-            getUserResponse.setMessage("Insufficient fine amount!");
+        try {
+            String userName = authentication.getName();
+            User user = userRepository.findUserByUserName(userName).orElseThrow(()
+                    -> new RuntimeException("User not found"));
+            Fine fine = fineRepository.findById(fineId).orElseThrow(()
+                    -> new RuntimeException("Fine not found"));
+            Loan loan = loanRepository.findById(loanId).orElseThrow(()
+                    -> new RuntimeException("Loan not found"));
+            if (!fine.getUser().getUserName().equals(userName)) {
+                getUserResponse.setStatusCode(400);
+                getUserResponse.setMessage("Fine does not belong to the user!");
+                return getUserResponse;
+            }
+            if (!fine.getLoan().getId().equals(loanId) || !fine.getLoan().getUser().getUserName().equals(userName)) {
+                getUserResponse.setStatusCode(400);
+                getUserResponse.setMessage("Fine does not belong to the loan and user!");
+                return getUserResponse;
+            }
+
+            if (!fine.getUser().isPaidFine()) {
+                getUserResponse.setStatusCode(403);
+                getUserResponse.setMessage("User has not paid fine!");
+                return getUserResponse;
+            }
+            fine.getUser().setPaidFine(true);
+            fineRepository.save(fine);
+            getUserResponse.setStatusCode(200);
+            getUserResponse.setMessage("Fine paid successfully");
+            getUserResponse.setUser(user);
+            return getUserResponse;
+        } catch (RuntimeException e) {
+            getUserResponse.setStatusCode(500);
+            getUserResponse.setMessage("Error paying fine,no fine found");
             return getUserResponse;
         }
-        User userFine = existingUser.get();
-        getUserResponse.setStatusCode(200);
-        getUserResponse.setMessage("Fine paid successfully");
-        getUserResponse.setUser(userFine);
-        return getUserResponse;
+    }
+
+    @Override
+    public DeleteUserResponse deleteLibrarianById(Long id, UserMembershipType userMembershipType) {
+        DeleteUserResponse deleteUserResponse = new DeleteUserResponse();
+        try {
+            Optional<User> librarianToDelete = userRepository.findUserById(id);
+            if (librarianToDelete.isEmpty()) {
+                deleteUserResponse.setStatusCode(404);
+                deleteUserResponse.setMessage("Librarian not found");
+                return deleteUserResponse;
+            }
+            User userToDelete = librarianToDelete.get();
+            if (!userToDelete.getUserMembershipType().equals(UserMembershipType.LIBRARIAN)) {
+                deleteUserResponse.setStatusCode(400);
+                deleteUserResponse.setMessage("User is not a librarian, cannot be deleted!!");
+                return deleteUserResponse;
+            }
+            userRepository.delete(userToDelete);
+            deleteUserResponse.setStatusCode(200);
+            deleteUserResponse.setMessage("Librarian deleted successfully");
+            return deleteUserResponse;
+        } catch (Exception e) {
+            deleteUserResponse.setStatusCode(500);
+            deleteUserResponse.setMessage("Error deleting librarian");
+            return deleteUserResponse;
+        }
+    }
+
+    @Override
+    public CreateUserResponse addBook(CreateBookRequest createBookRequest, CreateLibraryRequest createLibraryRequest,
+                                      CreateLibraryCategoryRequest createLibraryCategoryRequest) {
+        CreateUserResponse createUserResponse = new CreateUserResponse();
+        try {
+            Optional<Book> bookToAdd = bookRepository.findBookByTitle(createBookRequest.getTitle());
+            Optional<Library> library = libraryRepository.findLibrariesByLibraryName(createLibraryRequest
+                    .getLibraryName());
+            Optional<LibraryCategory> libraryCategory = libraryCategoryRepository.
+                    findLibraryCategoriesByCategoryName(createLibraryCategoryRequest.getCategoryName());
+            if (bookToAdd.isPresent() && library.isPresent() && libraryCategory.isPresent()) {
+                createUserResponse.setStatusCode(400);
+                createUserResponse.setMessage("Book already exists in " + createLibraryRequest.getLibraryName()
+                        + "and found in " + createLibraryCategoryRequest.getCategoryName() + " cannot be added again");
+                return createUserResponse;
+            }
+            Library libraryToAdd = library.get();
+            LibraryCategory category = libraryCategory.get();
+            Book newBook = Book.builder()
+                    .title(createBookRequest.getTitle())
+                    .author(createBookRequest.getAuthor())
+                    .edition(createBookRequest.getEdition())
+                    .bookUUID(UUID.randomUUID().toString())
+                    .isbn(createBookRequest.getIsbn())
+                    .available(true)
+                    .status(BookStatus.AVAILABLE)
+                    .publisher(createBookRequest.getPublisher())
+                    .library(libraryToAdd)
+                    .category(category)
+                    .build();
+            bookRepository.save(newBook);
+            createUserResponse.setStatusCode(200);
+            createUserResponse.setMessage("Book added successfully");
+            createUserResponse.setData(newBook);
+            return createUserResponse;
+        } catch (Exception e) {
+            createUserResponse.setStatusCode(500);
+            createUserResponse.setMessage("Error adding book");
+            return createUserResponse;
+        }
+    }
+
+    @Override
+    public DeleteUserResponse deleteBookById(Long id) {
+        DeleteUserResponse deleteUserResponse = new DeleteUserResponse();
+        try {
+            Optional<Book> bookToDelete = bookRepository.findBookById(id);
+            if (bookToDelete.isEmpty()) {
+                deleteUserResponse.setStatusCode(404);
+                deleteUserResponse.setMessage("Book with id " + id + " not found");
+                return deleteUserResponse;
+            }
+            bookRepository.delete(bookToDelete.get());
+            deleteUserResponse.setStatusCode(200);
+            deleteUserResponse.setMessage("Book deleted successfully");
+            return deleteUserResponse;
+        } catch (Exception e) {
+            deleteUserResponse.setStatusCode(500);
+            deleteUserResponse.setMessage("Error deleting book");
+            return deleteUserResponse;
+        }
+    }
+
+    @Override
+    public GetUserResponse receiveBook(Long userId, Long id) {
+        GetUserResponse getUserResponse = new GetUserResponse();
+        try {
+            User userToReturnBook = userRepository.findById(userId).orElseThrow(()
+                    -> new RuntimeException("User not found"));
+            Book bookToReceive = bookRepository.findById(id).orElseThrow(()
+                    -> new RuntimeException("Book not found"));
+
+            if (!bookToReceive.getStatus().equals(BookStatus.AVAILABLE)) {
+                getUserResponse.setStatusCode(404);
+                getUserResponse.setMessage("Book with id " + id + " not available");
+                return getUserResponse;
+            }
+//        update book status
+            bookToReceive.setStatus(BookStatus.AVAILABLE);
+            bookRepository.save(bookToReceive);
+//        update user status
+            userToReturnBook.getUserMembershipType();
+            getUserResponse.setStatusCode(200);
+            getUserResponse.setMessage("Book received successfully!!");
+            getUserResponse.setData(bookToReceive);
+            return getUserResponse;
+        } catch (RuntimeException e) {
+            getUserResponse.setStatusCode(500);
+            getUserResponse.setMessage("Error receiving book");
+            return getUserResponse;
+        }
+    }
+
+    @Override
+    public GetUserResponse manageUser(String emailAddress, Authentication authentication) {
+        GetUserResponse getUserResponse = new GetUserResponse();
+        try {
+            String username = authentication.getName();
+            Optional<User> user = userRepository.findUserByEmailAddress(emailAddress);
+            if (user.isEmpty()) {
+                getUserResponse.setStatusCode(400);
+                getUserResponse.setMessage("User with emailAddress " + emailAddress + " not found");
+                return getUserResponse;
+            }
+            if (user.get().getUserName().equals(username)) {
+                getUserResponse.setStatusCode(401);
+                getUserResponse.setMessage("You cannot manage yourself!!");
+                return getUserResponse;
+            }
+            User userToManage = user.get();
+            if (!userToManage.getUserMembershipType().equals(UserMembershipType.LIBRARIAN) &&
+                    !userToManage.getUserMembershipType().equals(UserMembershipType.STAFF)
+                    && !userToManage.getUserMembershipType().equals(UserMembershipType.STUDENT)
+                    && !userToManage.getUserMembershipType().equals(UserMembershipType.ADMIN)) {
+                getUserResponse.setStatusCode(402);
+                getUserResponse.setMessage("User is not a member yet!!");
+
+                return getUserResponse;
+            }
+            userToManage.setUserMembershipType(UserMembershipType.GUEST);
+            getUserResponse.setStatusCode(200);
+            getUserResponse.setMessage("User managed successfully!!");
+            userRepository.save(userToManage);
+            return getUserResponse;
+        } catch (Exception e) {
+            getUserResponse.setStatusCode(500);
+            getUserResponse.setMessage("Error managing user");
+            return getUserResponse;
+        }
+    }
+
+    @Override
+    public GetUserResponse issueBookById(String bookTitle, String userName) {
+        GetUserResponse getUserResponse = new GetUserResponse();
+        try {
+            Optional<Book> bookToIssue = bookRepository.findBookByTitle(bookTitle);
+            Optional<User> userToIssue = userRepository.findUserByUserName(userName);
+
+            if (bookToIssue.isEmpty() && userToIssue.isEmpty()) {
+                getUserResponse.setStatusCode(404);
+                getUserResponse.setMessage("Book and user with title " + bookTitle + " and " + userName + " not found");
+                return getUserResponse;
+            }
+            Book book = bookToIssue.get();
+            User user = userToIssue.get();
+            if (!book.getStatus().equals(BookStatus.AVAILABLE) &&
+                    !user.getUserMembershipType().equals(UserMembershipType.STUDENT)) {
+                getUserResponse.setStatusCode(404);
+                getUserResponse.setMessage("Book with title " + bookTitle + " not available, cannot be issued");
+                System.out.println("User with username " + userName + " is not a student, cannot issue book");
+                return getUserResponse;
+            }
+            bookToIssue.get().setStatus(BookStatus.AVAILABLE);
+            getUserResponse.setStatusCode(200);
+            getUserResponse.setMessage("Book issued successfully to user " + userName);
+            getUserResponse.setData(bookToIssue.get());
+            getUserResponse.setUser(user);
+            return getUserResponse;
+        } catch (Exception e) {
+            getUserResponse.setStatusCode(500);
+            getUserResponse.setMessage("Error issuing book");
+            return getUserResponse;
+        }
+    }
+
+    @Override
+    public GetUserResponse getBookByTitle(String title) {
+        GetUserResponse getUserResponse = new GetUserResponse();
+        try {
+            Optional<Book> bookToIssue = bookRepository.findBookByTitle(title);
+            if (bookToIssue.isEmpty()) {
+                getUserResponse.setStatusCode(404);
+                getUserResponse.setMessage("Book with title " + title + " not found");
+                return getUserResponse;
+            }
+            Book bookToGet = bookToIssue.get();
+            getUserResponse.setStatusCode(200);
+            getUserResponse.setMessage("Book received successfully");
+            getUserResponse.setData(bookToGet);
+            return getUserResponse;
+        } catch (Exception e) {
+            getUserResponse.setStatusCode(500);
+            getUserResponse.setMessage("Error getting book");
+            return getUserResponse;
+        }
+    }
+
+
+    @Override
+    public GetUserResponse checkFine(String userName) {
+        GetUserResponse getUserResponse = new GetUserResponse();
+        try {
+            Optional<User> existingUser = userRepository.findUserByUserName(userName);
+            if (existingUser.isEmpty()) {
+                getUserResponse.setStatusCode(400);
+                getUserResponse.setMessage("User with name " + userName + " not found");
+                return getUserResponse;
+            }
+            List<Fine> unpaidFine = fineRepository.findByUserUserNameAndFineStatus(userName, FineStatus.UNPAID);
+            if (unpaidFine.isEmpty()) {
+                getUserResponse.setStatusCode(400);
+                getUserResponse.setMessage("User with username " + userName + "  does not have unpaid fine");
+                return getUserResponse;
+            }
+
+            double totalFine = unpaidFine.stream()
+                    .mapToDouble(Fine::getAmount)
+                    .sum();
+            getUserResponse.setStatusCode(200);
+            getUserResponse.setMessage("User with username " + userName + " has unpaid fine of " + totalFine);
+            getUserResponse.setData(unpaidFine);
+            return getUserResponse;
+        } catch (Exception e) {
+            getUserResponse.setStatusCode(500);
+            getUserResponse.setMessage("Error checking fine");
+            return getUserResponse;
+        }
+    }
+
+    @Override
+    public GetUserResponse organiseInventory(String category) {
+        GetUserResponse getUserResponse = new GetUserResponse();
+        try {
+            Optional<LibraryCategory> libraryCategory = libraryCategoryRepository
+                    .findLibraryCategoriesByCategoryName(category);
+            if (libraryCategory.isEmpty()) {
+                getUserResponse.setStatusCode(404);
+                getUserResponse.setMessage("Category with name " + category + " not found");
+                return getUserResponse;
+            }
+            LibraryCategory categoryToOrganise = libraryCategory.get();
+            List<Book> organisedBooks = categoryToOrganise.getBooks().stream()
+                    .sorted(Comparator.comparing(Book::getTitle))
+                    .toList();
+            categoryToOrganise.setBooks(organisedBooks);
+            libraryCategoryRepository.save(categoryToOrganise);
+            getUserResponse.setStatusCode(200);
+            getUserResponse.setMessage("Category " + category + "inventory organized successfully");
+            getUserResponse.setData(categoryToOrganise);
+            return getUserResponse;
+        } catch (Exception e) {
+            e.printStackTrace();
+            getUserResponse.setStatusCode(500);
+            getUserResponse.setMessage("Error organising inventory");
+            return getUserResponse;
+        }
+    }
+
+    @Override
+    public GetUserResponse calculateFine(Long userId, Long fineId, Long loanId) {
+        GetUserResponse response = new GetUserResponse();
+        // 1. Validate user
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User with id " + userId + " not found"));
+        // 2. Validate fine
+        Fine fine = fineRepository.findById(fineId)
+                .orElseThrow(() -> new RuntimeException("Fine with id " + fineId + " not found"));
+        // 3. Validate loan
+        Loan loan = loanRepository.findById(loanId)
+                .orElseThrow(() -> new RuntimeException("Loan with id " + loanId + " not found"));
+        // 4. Ensure fine belongs to user
+        if (!fine.getUser().getId().equals(user.getId())) {
+            response.setStatusCode(404);
+            response.setMessage("This fine does not belong to this user");
+            return response;
+        }
+
+        // 5. Determine overdue days
+        LocalDate endDate = loan.getReturnDate() != null ? loan.getReturnDate() : LocalDate.now();
+
+        long daysOverdue = DAYS.between(loan.getLoanDate(), endDate);
+
+        if (daysOverdue <= 0) {
+            response.setStatusCode(200);
+            response.setMessage("No fine. Book is not overdue.");
+            return response;
+        }
+
+        // 6. Calculate a fine amount (per day * days overdue)
+        double fineAmount = fine.getAmount() * daysOverdue;
+
+        // 7. Update the fine balance (never go negative)
+        double newBalance = Math.max(0, fine.getAmount() + fineAmount);
+        fine.setAmount(newBalance);
+        fineRepository.save(fine);
+
+        // 8. Response
+        response.setStatusCode(200);
+        response.setMessage("Fine calculated successfully");
+        response.setData(fineAmount);
+        return response;
     }
 }

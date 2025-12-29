@@ -1,5 +1,6 @@
 package com.codewithdondamzy.librarymanagementsystem.models;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -21,14 +22,13 @@ public class Library {
     private Long id;
     private String libraryName;
     private String UUID;
-    @OneToMany(cascade = CascadeType.ALL)
-    @JoinColumn(name = "library_id")
-    @JsonManagedReference
+    @OneToMany(mappedBy = "library")
+    @JsonManagedReference("library-category")
     private List<LibraryCategory> libraryCategory;
-    @OneToMany(cascade = CascadeType.ALL)
-    @JoinColumn(name = "book_id")
-    private List<Book> book;
+    @OneToMany(mappedBy = "library", cascade = CascadeType.ALL)
+    private List<Book> books;
     @OneToMany(cascade = CascadeType.ALL)
     @JoinColumn(name = "Library_id")
+    @JsonIgnore
     private List<User> user;
 }

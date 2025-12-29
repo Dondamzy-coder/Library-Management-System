@@ -22,6 +22,6 @@ public interface BookService {
 
     GetBookResponse getBookStatus(Long id);
 
-    GetBookResponse reserveBook(Long id, CreateUserRequest createUserRequest);
+    GetBookResponse reserveBook(Long id,Long userId);
     GetBookResponse returnBook(Long id);
 }

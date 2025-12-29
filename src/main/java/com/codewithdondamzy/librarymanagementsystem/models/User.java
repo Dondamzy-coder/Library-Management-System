@@ -30,13 +30,15 @@ public class User {
     private String password;
     @ManyToOne
     @JoinColumn(name = "Library_id")
+    @JsonIgnore
     private Library library;
     private Double fineAmount;
-    private boolean isPaidFine;
+    private boolean isPaidFine = false;
     private Double lastFineAmount;
     private String lastFinePaidDate;
     private String userUUID;
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonIgnore
     private List<Loan> loans;
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     @JsonIgnore

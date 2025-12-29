@@ -10,4 +10,5 @@ public interface LibraryCategoryRepository extends JpaRepository <LibraryCategor
 
     Optional<LibraryCategory> findLibraryCategoriesByCategoryName(String categoryName);
 
+    Optional<LibraryCategory> findByIdAndLibrary_Id(Long id, Long libraryId);
 }

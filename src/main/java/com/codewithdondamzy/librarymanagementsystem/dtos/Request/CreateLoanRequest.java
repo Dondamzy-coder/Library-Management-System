@@ -16,10 +16,8 @@ public class CreateLoanRequest {
     @JsonFormat(shape = JsonFormat.Shape.STRING,pattern = "yyyy-MM-dd")
     private LocalDate returnDate;
     @NotBlank(message = "This field is mandatory")
-    private String userFirstName;
+    private String userName;
     private String userLastName;
-    private Long userId;
-    private Long bookId;
     private String LibraryCategory;
     private double fineAmount;
     private boolean isReturnedBook = false;

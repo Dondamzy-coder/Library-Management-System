@@ -6,8 +6,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
-
 @Data
 @Entity
 @Builder
@@ -19,7 +17,7 @@ public class Fine {
     private Long fineId;
     @ManyToOne
     private User user;
-    private BigDecimal amount;
+    private double amount = 5400;
     private FineStatus fineStatus = FineStatus.PENDING;
     private String fineUUID;
     @ManyToOne

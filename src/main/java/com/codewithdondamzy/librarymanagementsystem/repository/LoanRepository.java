@@ -19,5 +19,10 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
 
     Optional<Loan> findLoanByUserPhoneNumber(String phoneNumber);
 
-    Optional<?> findLoanByReturnDate(LocalDate returnDate);
+    Optional<Loan> findLoanByReturnDate(LocalDate returnDate);
+
+    Optional<Loan> findActiveLoanByUserIdAndBookId(Long id, Long bookId);
+
+    Optional<Loan> findLoanByUser_UserNameAndBook_Id(String userName, Long bookId);
+
 }

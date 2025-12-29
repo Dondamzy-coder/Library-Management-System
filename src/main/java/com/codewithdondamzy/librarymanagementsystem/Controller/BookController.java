@@ -28,20 +28,20 @@ public class BookController {
         return ResponseEntity.ok(bookService.createBook(createBookRequest,createLibraryCategoryRequest));
     }
 
-    @GetMapping("/getBookById/{id}")
-    public ResponseEntity<?> getBookById(@PathVariable Long id) {
-        return ResponseEntity.ok(bookService.getBookById(id));
-    }
+//    @GetMapping("/getBookById/{id}")
+//    public ResponseEntity<?> getBookById(@PathVariable Long id) {
+//        return ResponseEntity.ok(bookService.getBookById(id));
+//    }
     @PreAuthorize("hasAuthority('LIBRARIAN')")
     @PutMapping("/updateBookById/{id}")
     public ResponseEntity<?> updateBookById(@RequestBody CreateBookRequest createBookRequest,@PathVariable Long id) {
         return ResponseEntity.ok(bookService.updateBookById(createBookRequest,id));
     }
-    @PreAuthorize("hasAuthority('LIBRARIAN')")
-    @DeleteMapping("/deleteBookById/{id}")
-    public ResponseEntity<?> deleteBook(@PathVariable Long id) {
-        return ResponseEntity.ok(bookService.deleteBook(id));
-    }
+//    @PreAuthorize("hasAuthority('LIBRARIAN')")
+//    @DeleteMapping("/deleteBookById/{id}")
+//    public ResponseEntity<?> deleteBook(@PathVariable Long id) {
+//        return ResponseEntity.ok(bookService.deleteBook(id));
+//    }
 
     @PreAuthorize("hasAnyAuthority('STUDENT','LIBRARIAN','STAFF')")
     @GetMapping("/viewAvailableBooks")
@@ -60,13 +60,19 @@ public class BookController {
         return ResponseEntity.ok(bookService.searchBookByKeyword(authorName));
     }
 
-    @GetMapping("/getBookStatus/{id}")
-    public ResponseEntity<?> getBookStatus(@PathVariable Long id) {
-        return ResponseEntity.ok(bookService.getBookStatus(id));
+//    @GetMapping("/getBookStatus/{id}")
+//    public ResponseEntity<?> getBookStatus(@PathVariable Long id) {
+//        return ResponseEntity.ok(bookService.getBookStatus(id));
+//    }
+
+    @PreAuthorize("hasAuthority('LIBRARIAN')")
+    @GetMapping("/reserveBook/{id}/{userId}")
+    public ResponseEntity<?> reserveBook(@PathVariable Long id,@PathVariable Long userId) {
+        return ResponseEntity.ok(bookService.reserveBook(id,userId));
     }
 
-    @GetMapping("/reserveBook/{id}")
-    public ResponseEntity<?> reserveBook(@PathVariable Long id,@RequestBody CreateUserRequest createUserRequest) {
-        return ResponseEntity.ok(bookService.reserveBook(id,createUserRequest));
+    @PutMapping("/returnBook/{id}")
+    public ResponseEntity<?> returnBook(@PathVariable Long id) {
+        return ResponseEntity.ok(bookService.returnBook(id));
     }
 }

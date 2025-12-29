@@ -10,5 +10,6 @@ import java.util.List;
 public class CreateLibraryCategoryRequest {
     @NotBlank(message = "Category name is required")
     private String categoryName;
+    private Long libraryId;
     private List<Book> book;
 }

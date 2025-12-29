@@ -50,21 +50,31 @@ public class JwtFilter extends OncePerRequestFilter {
         String authHeader = request.getHeader("Authorization");
         String token = null;
         String username = null;
+        String emailAddress = null;
+        String phoneNumber = null;
 
 //        checks if the header starts with "Bearer "
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            token = authHeader.substring(7); // this takes the token and leave out the word bearer
-            username = jwtService.extractUserName(token); // to read username from token
+            token = authHeader.substring(7); // this takes the token and leaves out the word bearer
+            username = jwtService.extractUserName(token);// to read username from token
+            emailAddress = jwtService.extractEmail(token);// to read email from token
+            phoneNumber = jwtService.extractPhoneNumber(token); // to read phone number from a token
+
         }
 
         // if the username is gotten and nobody is logged in yet,check if the token is real and still valid
         if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-
 //            Get the user details from the database
             UserDetails userDetails = applicationContext.getBean(MyUserDetailsService.class).loadUserByUsername(username);
 
-//            check if the token is still valid not expired or fake
-            if (jwtService.validateToken(token, userDetails)) {
+//            UserDetails userDetails2 = null;
+//            if (emailAddress != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+//                userDetails2 = applicationContext.getBean(MyUserDetailsService.class).loadUserByUsername(emailAddress);
+//            }
+            System.out.println("JwtFilter triggered, token: " + authHeader);
+
+//            check if the token is still valid, not expired or fake
+            if (jwtService.validateToken(token,userDetails)) {
 //                create an authentication ticket for this user
                 UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                         userDetails, null, userDetails.getAuthorities());

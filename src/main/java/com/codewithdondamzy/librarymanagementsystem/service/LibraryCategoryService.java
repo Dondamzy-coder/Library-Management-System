@@ -13,7 +13,7 @@ public interface LibraryCategoryService {
 
     GetLibraryCategoryResponse getAllLibraryCategory();
 
-    UpdateLibraryCategoryResponse updateLibraryCategoryById(CreateLibraryCategoryRequest createLibraryCategoryRequest, Long id);
+    UpdateLibraryCategoryResponse updateLibraryCategoryById(CreateLibraryCategoryRequest createLibraryCategoryRequest, Long id,Long libraryId);
 
     DeleteLibraryCategoryResponse deleteLibraryCategory(Long id);
 

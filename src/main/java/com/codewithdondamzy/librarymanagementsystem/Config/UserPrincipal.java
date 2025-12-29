@@ -1,5 +1,6 @@
 package com.codewithdondamzy.librarymanagementsystem.Config;
 
+
 import com.codewithdondamzy.librarymanagementsystem.models.User;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -16,6 +17,9 @@ public class UserPrincipal implements UserDetails {
         this.user = user;
     }
 
+    public String getEmailAddress() {
+        return user.getEmailAddress();
+    }
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
 //        String role =  this.user.getUserMembershipType().name();
@@ -50,5 +54,9 @@ public class UserPrincipal implements UserDetails {
     @Override
     public boolean isEnabled() {
         return UserDetails.super.isEnabled();
+    }
+
+    public String getPhoneNumber() {
+        return user.getPhoneNumber();
     }
 }

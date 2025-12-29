@@ -5,6 +5,7 @@ import com.codewithdondamzy.librarymanagementsystem.dtos.Response.CreateLoanResp
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.DeleteLoanResponse;
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.GetLoanResponse;
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.UpdateLoanResponse;
+import org.springframework.security.core.Authentication;
 
 import java.time.LocalDate;
 
@@ -15,11 +16,11 @@ public interface LoanService {
 
     GetLoanResponse borrowBookById(Long id);
 
-    GetLoanResponse returnBookByBookTitle(String bookTitle);
+    GetLoanResponse returnBookByBookTitle(String bookTitle, Authentication authentication);
 
-    GetLoanResponse getLoanByUserPhoneNumber(String phoneNumber);
+    GetLoanResponse getLoanByUserPhoneNumber(Long loanId,Authentication authentication);
 
-    UpdateLoanResponse updateLoanById(CreateLoanRequest createLoanRequest, Long id);
+    UpdateLoanResponse updateLoanById(CreateLoanRequest createLoanRequest, Long id,Authentication authentication);
 
     DeleteLoanResponse deleteLoanById(Long id);
 

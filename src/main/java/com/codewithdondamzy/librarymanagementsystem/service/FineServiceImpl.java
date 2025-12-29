@@ -115,7 +115,9 @@ public class FineServiceImpl implements FineService {
                 return createFineResponse;
             }
             createFineResponse.setStatusCode(200);
-            createFineResponse.setFineStatus(FineStatus.PENDING);
+            createFineResponse.setFineStatus(FineStatus.UNPAID);
+            createFineResponse.setMessage("Fine gotten successfully!!");
+            createFineResponse.setData(fine);
             return createFineResponse;
         } catch (Exception e) {
             createFineResponse.setStatusCode(500);
@@ -133,6 +135,13 @@ public class FineServiceImpl implements FineService {
                 createFineResponse.setStatusCode(404);
                 createFineResponse.setMessage("Fine not found");
                 return createFineResponse;
+            }
+            if(!(fine.get().getFineStatus() == FineStatus.PAID)) {
+                createFineResponse.setStatusCode(403);
+                createFineResponse.setMessage("Fine cannot be deleted as it is not paid yet");
+                createFineResponse.setData(fine);
+                return createFineResponse;
+
             }
             fineRepository.deleteById(id);
             createFineResponse.setStatusCode(200);

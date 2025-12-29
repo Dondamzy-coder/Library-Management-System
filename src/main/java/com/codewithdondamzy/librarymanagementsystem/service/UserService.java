@@ -1,11 +1,8 @@
 package com.codewithdondamzy.librarymanagementsystem.service;
 
-import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateUserLoginRequest;
-import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateUserRequest;
-import com.codewithdondamzy.librarymanagementsystem.dtos.Response.CreateUserResponse;
-import com.codewithdondamzy.librarymanagementsystem.dtos.Response.DeleteUserResponse;
-import com.codewithdondamzy.librarymanagementsystem.dtos.Response.GetUserResponse;
-import com.codewithdondamzy.librarymanagementsystem.dtos.Response.UpdateUserResponse;
+import com.codewithdondamzy.librarymanagementsystem.dtos.Request.*;
+import com.codewithdondamzy.librarymanagementsystem.dtos.Response.*;
+import com.codewithdondamzy.librarymanagementsystem.models.UserMembershipType;
 import org.springframework.security.core.Authentication;
 
 public interface UserService {
@@ -23,9 +20,9 @@ public interface UserService {
 
     GetUserResponse getAllUsers();
 
-    GetUserResponse borrowBookByBookTitle(String bookTitle);
+    GetUserResponse borrowBookByBookTitle(String bookTitle, Authentication authentication);
 
-    GetUserResponse returnBookById(Long id);
+    GetUserResponse returnBookById(Long id, Authentication authentication);
 
     GetUserResponse viewAvailableBooks();
 
@@ -35,9 +32,30 @@ public interface UserService {
 
     CreateUserResponse findUserByEmail(String emailAddress);
 
-    GetUserResponse viewBorrowingHistory(Long userId);
+    GetUserResponse viewBorrowingHistory(Long userId,Authentication authentication);
 
-    GetUserResponse payFine(Long id,Double fineAmount);
+    GetUserResponse payFine(Authentication authentication,Long fineId,Long loanId);
+
+    DeleteUserResponse deleteLibrarianById(Long id, UserMembershipType userMembershipType);
+
+    CreateUserResponse addBook(CreateBookRequest createBookRequest, CreateLibraryRequest createLibraryRequest, CreateLibraryCategoryRequest createLibraryCategoryRequest);
+
+    DeleteUserResponse deleteBookById(Long id);
+
+    GetUserResponse receiveBook(Long userId,Long id);
+
+    GetUserResponse manageUser(String emailAddress,Authentication authentication);
+
+    GetUserResponse issueBookById(String bookTitle,String userName);
+
+    GetUserResponse getBookByTitle(String title);
+
+    GetUserResponse checkFine(String userName);
+
+    GetUserResponse organiseInventory(String category);
+
+    GetUserResponse calculateFine(Long userId,Long fineId,Long loanId);
+
 
 
 }

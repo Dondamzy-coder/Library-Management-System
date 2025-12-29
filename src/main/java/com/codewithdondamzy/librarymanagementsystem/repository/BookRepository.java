@@ -22,4 +22,7 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     List<Book> searchBookByKeyword(@Param("keyword") String keyword);
 
     List<Book> searchBookByAuthor(@Param("author") String author);
+
+    List<Book> findBookByTitleIn(List<Book> titles);
+
 }

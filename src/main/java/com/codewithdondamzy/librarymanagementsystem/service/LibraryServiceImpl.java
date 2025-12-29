@@ -7,11 +7,13 @@ import com.codewithdondamzy.librarymanagementsystem.dtos.Response.GetLibraryResp
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.UpdateLibraryResponse;
 import com.codewithdondamzy.librarymanagementsystem.models.Book;
 import com.codewithdondamzy.librarymanagementsystem.models.Library;
+import com.codewithdondamzy.librarymanagementsystem.models.User;
 import com.codewithdondamzy.librarymanagementsystem.repository.BookRepository;
 import com.codewithdondamzy.librarymanagementsystem.repository.LibraryRepository;
 import com.codewithdondamzy.librarymanagementsystem.repository.UserRepository;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,23 +32,47 @@ public class LibraryServiceImpl implements LibraryService {
     public CreateLibraryResponse createLibrary(CreateLibraryRequest createLibraryRequest) {
         CreateLibraryResponse createLibraryResponse = new CreateLibraryResponse();
         try {
-            Optional<Library> existingLibrary = libraryRepository.findLibrariesByLibraryName(createLibraryRequest.getLibraryName());
-            if(existingLibrary.isPresent()) {
+            Optional<Library> existingLibrary = libraryRepository.findLibrariesByLibraryName
+                    (createLibraryRequest.getLibraryName());
+//            List<Book> existingBooks = bookRepository.findBookByTitle(createLibraryRequest.getBooks());
+            List<Book> existingBook = bookRepository.findBookByTitleIn(createLibraryRequest.getBooks());
+           Optional<User> existingUser = userRepository.findUserByUserName(createLibraryRequest.getUsers().toString());
+            if(existingUser.isPresent()) {
                 createLibraryResponse.setStatusCode(400);
-                createLibraryResponse.setMessage("Library with name " + createLibraryRequest.getLibraryName() + " already exists");
+                createLibraryResponse.setMessage("User with username " + existingUser.get().getUserName() + " already exists");
                 return createLibraryResponse;
             }
+            if(!existingBook.isEmpty()) {
+                createLibraryResponse.setStatusCode(400);
+                createLibraryResponse.setMessage("Books with title " + existingBook.get(10) + " already exists");
+                return createLibraryResponse;
+            }
+            if(existingLibrary.isPresent()) {
+                createLibraryResponse.setStatusCode(400);
+                createLibraryResponse.setMessage("Library with name " + createLibraryRequest.getLibraryName() +
+                        " already exists");
+                createLibraryResponse.setBooks(existingBook);
+                createLibraryResponse.setUsers(existingUser.stream().toList());
+                createLibraryResponse.setLibraryCategories(existingLibrary.get().getLibraryCategory());
+                return createLibraryResponse;
+            }
+            List<Book> books = createLibraryRequest.getBooks();
+            List<User> users = createLibraryRequest.getUsers();
             Library library = Library.builder()
                     .libraryName(createLibraryRequest.getLibraryName())
                     .libraryCategory(createLibraryRequest.getLibraryCategories())
-                    .user(createLibraryRequest.getUsers())
-                    .book(createLibraryRequest.getBooks())
+                    .user(users)
+                    .books(books)
                     .UUID(UUID.randomUUID().toString())
                     .build();
             libraryRepository.save(library);
             createLibraryResponse.setStatusCode(200);
             createLibraryResponse.setMessage("Library created successfully");
             createLibraryResponse.setLibraryInfo(library);
+            createLibraryResponse.setBooks(books);
+            createLibraryResponse.setUsers(users);
+            createLibraryResponse.setLibraryCategories(library.getLibraryCategory());
+
             return createLibraryResponse;
         } catch (Exception e) {
             e.printStackTrace();
@@ -62,16 +88,7 @@ public class LibraryServiceImpl implements LibraryService {
         GetLibraryResponse getLibraryResponse = new GetLibraryResponse();
         try {
             Optional<Library> existingLibrary = libraryRepository.findById(id);
-            if(existingLibrary.isEmpty()){
-                getLibraryResponse.setStatusCode(404);
-                getLibraryResponse.setMessage("Library not found");
-                return  getLibraryResponse;
-            }
-            Library library = existingLibrary.get();
-            getLibraryResponse.setStatusCode(200);
-            getLibraryResponse.setMessage("Library found successfully");
-            getLibraryResponse.setLibrary(library);
-            return getLibraryResponse;
+            return getGetLibraryResponse(getLibraryResponse, existingLibrary);
         } catch (Exception e) {
             getLibraryResponse.setStatusCode(500);
             getLibraryResponse.setMessage("Internal server error,please try again later");
@@ -92,7 +109,7 @@ public class LibraryServiceImpl implements LibraryService {
                     .libraryName(createLibraryRequest.getLibraryName())
                     .libraryCategory(createLibraryRequest.getLibraryCategories())
                     .user(createLibraryRequest.getUsers())
-                    .book(createLibraryRequest.getBooks())
+                    .books(createLibraryRequest.getBooks())
                     .UUID(UUID.randomUUID().toString())
                     .build();
 //        Library libraryToUpdate = existingLibrary.get();
@@ -103,6 +120,7 @@ public class LibraryServiceImpl implements LibraryService {
             libraryRepository.save(libraryToUpdate);
             updateLibraryResponse.setStatusCode(200);
             updateLibraryResponse.setMessage("Library updated successfully");
+            updateLibraryResponse.setLibraryInfo(libraryToUpdate);
             return updateLibraryResponse;
         } catch (Exception e) {
             updateLibraryResponse.setStatusCode(500);
@@ -131,19 +149,33 @@ public class LibraryServiceImpl implements LibraryService {
         GetLibraryResponse getLibraryResponse = new GetLibraryResponse();
         try {
             Optional<Library> libraryToSearch = libraryRepository.findLibrariesByLibraryName(libraryName);
-            if(libraryToSearch.isEmpty()){
-                getLibraryResponse.setStatusCode(404);
-                getLibraryResponse.setMessage("Library not found");
-                return  getLibraryResponse;
+            if(libraryToSearch.isEmpty()) {
+                getLibraryResponse.setStatusCode(400);
+                getLibraryResponse.setMessage("Invalid input!! No library with such name found");
+                return getLibraryResponse;
             }
-            Library libraryToGet = libraryToSearch.get();
+            Library library = libraryToSearch.get();
             getLibraryResponse.setStatusCode(200);
             getLibraryResponse.setMessage("Library found successfully");
-            return getLibraryResponse;
+            getLibraryResponse.setLibrary(library);
+            return getGetLibraryResponse(getLibraryResponse, libraryToSearch);
         } catch (Exception e) {
             getLibraryResponse.setStatusCode(500);
             getLibraryResponse.setMessage("Invalid input!! No library with such name found");
             return getLibraryResponse;
         }
+    }
+
+    private GetLibraryResponse getGetLibraryResponse(GetLibraryResponse getLibraryResponse, Optional<Library> libraryToSearch) {
+        if(libraryToSearch.isEmpty()){
+            getLibraryResponse.setStatusCode(404);
+            getLibraryResponse.setMessage("Library not found");
+            return  getLibraryResponse;
+        }
+        Library libraryToGet = libraryToSearch.get();
+        getLibraryResponse.setStatusCode(200);
+        getLibraryResponse.setMessage("Library found successfully");
+        getLibraryResponse.setLibrary(libraryToGet);
+        return getLibraryResponse;
     }
 }

@@ -24,6 +24,8 @@ public class CreateBookRequest {
     @NotBlank(message = "This field is required")
     private long userId;
     private long libraryCategoryId;
+    private String libraryName;
+    private long loanId;
     private String edition;
     private boolean isAvailable;
 }

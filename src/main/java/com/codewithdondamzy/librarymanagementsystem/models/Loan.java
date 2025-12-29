@@ -26,10 +26,9 @@ public class Loan {
     @JoinColumn(name = "user_id")
     private User user;
     @ManyToOne
-    @JoinColumn(name = "book_id")
     private Book book;
     private String libraryCategory;
-    private double fineAmount;
-    private boolean isReturnedBook;
+    private double fineAmount = 5000;
+    private boolean isReturnedBook = false;
     private String loanUUID;
 }
