@@ -13,6 +13,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Random;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -35,9 +36,15 @@ public class JwtService {
                 .claims(claims)
                 .subject(userDetails.getUsername())
                 .issuedAt(new Date(System.currentTimeMillis()))
-                .expiration(new Date(System.currentTimeMillis() + 60 * 1000))  // 1 minute
+                .expiration(new Date(System.currentTimeMillis() + 1000 * 60 * 30))
                 .signWith(getKey(), Jwts.SIG.HS512)
                 .compact();
+    }
+
+    public String generateOtp() {
+        Random random = new Random();
+        int otp = 1000000 +  random.nextInt(90000);
+        return String.valueOf(otp);
     }
 
 

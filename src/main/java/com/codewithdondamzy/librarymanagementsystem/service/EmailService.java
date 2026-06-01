@@ -12,6 +12,8 @@ public interface EmailService {
 
     String buildEmail(String name, String link);
 
+    void sendOtp(String toMail, String otp);
+
     void emailForAssignRole(String recipientEmail, String name) throws MessagingException;
 
 

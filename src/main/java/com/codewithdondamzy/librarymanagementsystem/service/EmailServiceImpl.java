@@ -4,6 +4,8 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.MailException;
+import org.springframework.mail.MailSender;
+import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -13,9 +15,11 @@ import org.springframework.stereotype.Service;
 public class EmailServiceImpl implements EmailService {
 
     private final JavaMailSender javaMailSender;
+    private final MailSender mailSender;
 
-    public EmailServiceImpl(JavaMailSender javaMailSender) {
+    public EmailServiceImpl(JavaMailSender javaMailSender, MailSender mailSender) {
         this.javaMailSender = javaMailSender;
+        this.mailSender = mailSender;
     }
 
 
@@ -67,14 +71,14 @@ public class EmailServiceImpl implements EmailService {
     public void sendEmailForSuccessfulOrder(String recipientEmail, String name, Integer orderId) throws MessagingException {
         MimeMessage mimeMessage = javaMailSender.createMimeMessage();
         MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage);
-        messageHelper.setFrom("pelumijsh@gmail.com");
+        messageHelper.setFrom("dondamzy99@gmail.com");
         messageHelper.setTo(recipientEmail);
         String subject = "Successful Order";
         String content = "<p>Hello " + name + ",</p>"
                 + "<p>You have successfully placed an order. Your goods will be delivered to you within " +
                 "3 - 4 business working days</p>"
                 + "<p>Here is your orderId</p>" + orderId
-                + "<p>. Thank you for choosing Starlight Online Store!!!.</p>";
+                + "<p>. Thank you for choosing Dondamzy Online Store!!!.</p>";
         messageHelper.setSubject(subject);
         messageHelper.setText(content, true);
         javaMailSender.send(mimeMessage);
@@ -163,6 +167,15 @@ public class EmailServiceImpl implements EmailService {
                 "  </tbody></table><div class=\"yj6qo\"></div><div class=\"adL\">\n" +
                 "\n" +
                 "</div></div>";
+    }
+
+    @Override
+    public void sendOtp(String toMail, String otp) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setTo(toMail);
+        message.setSubject("Library Login verification code");
+        message.setText("Your OTP code is: " + otp );
+        mailSender.send(message);
     }
 }
 

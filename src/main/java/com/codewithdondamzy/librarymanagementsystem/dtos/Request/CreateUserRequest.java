@@ -26,7 +26,7 @@ public class CreateUserRequest {
     private String password;
     //    public Book book;
 //    private Double fineAmount;
-    private Library library;
+//    private Library library;
 //    private List<Book> browsingHistory;
     private UserMembershipType userMembershipType;
     @Enumerated(value = EnumType.STRING)

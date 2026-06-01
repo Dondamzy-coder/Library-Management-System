@@ -159,16 +159,17 @@ public class LoanServiceImpl implements LoanService {
                 getLoanResponse.setMessage("Book not found");
                 return getLoanResponse;
             }
-            if (user.isPresent() && myBook.isPresent()) {
-                if (user.get().getId().equals(myBook.get().getUser().getId())) {
-                    getLoanResponse.setStatusCode(400);
-                    getLoanResponse.setMessage("You cannot return your own book");
+            User userToReturn = user.get();
+                if (!userToReturn.getId().equals(myBook.get().getUser().getId())) {
+                    getLoanResponse.setStatusCode(403);
+                    getLoanResponse.setMessage("You did not borrow this book");
                     return getLoanResponse;
                 }
-            }
 
-            Book bookToReturn = myBook.get();
-            bookRepository.save(bookToReturn);
+            myBook.get().setStatus(BookStatus.AVAILABLE);
+                myBook.get().setUser(null);
+            userRepository.save(userToReturn);
+            bookRepository.save(myBook.get());
             getLoanResponse.setStatusCode(200);
             getLoanResponse.setMessage("Book returned successfully");
             return getLoanResponse;

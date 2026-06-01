@@ -11,6 +11,8 @@ import com.codewithdondamzy.librarymanagementsystem.repository.*;
 //import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import jakarta.mail.MessagingException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -61,13 +63,6 @@ public class UserServiceImpl implements UserService {
         CreateUserResponse createUserResponse = new CreateUserResponse();
         Optional<User> userToCreate =
                 userRepository.findUserByEmailAddress(createUserRequest.getEmailAddress());
-        Optional<Library> userLibrary = libraryRepository.findLibrariesByLibraryName
-                (String.valueOf(createUserRequest.getLibrary()));
-        if (userLibrary.isPresent()) {
-            createUserResponse.setStatusCode(400);
-            createUserResponse.setMessage("User already exist in this library");
-            return createUserResponse;
-        }
 //        if(!emailValidator.test(createUserRequest.getEmailAddress())) {
 //            throw new IllegalStateException("Email address " + createUserRequest.getEmailAddress() +
 //                    " is invalid");
@@ -77,6 +72,7 @@ public class UserServiceImpl implements UserService {
             createUserResponse.setMessage("User with this email address already exists");
             return createUserResponse;
         }
+        Library library = new Library();
 //        String encryptPassword = appConfig.passwordEncoder().encode(createUserRequest.getPassword());
         User user = User.builder()
                 .emailAddress(createUserRequest.getEmailAddress())
@@ -90,7 +86,7 @@ public class UserServiceImpl implements UserService {
                 .userMembershipType(UserMembershipType.STAFF)
                 .isPaidFine(false)
                 .lastFinePaidDate(createUserRequest.getLastFinePaidDate())
-                .library(createUserRequest.getLibrary())
+                .library(library)
                 .build();
         userRepository.save(user);
 //        emailService.sendEmail(user.getEmailAddress(), user.getFirstName(), "879014");
@@ -130,6 +126,7 @@ public class UserServiceImpl implements UserService {
                 return createUserResponse;
             }
             User loggedInUser = user.get();
+            String otp = jwtService.generateOtp();
             // 🎟️ Generate JWT token
             System.out.println("User Membership Type: " + loggedInUser.getUserMembershipType());
             String token = jwtService.generateToken(new UserPrincipal(loggedInUser));
@@ -189,27 +186,12 @@ public class UserServiceImpl implements UserService {
         UpdateUserResponse updateUserResponse = new UpdateUserResponse();
         try {
             Optional<User> existingUser = userRepository.findById(id);
-            Optional<Library> existingLibrary = libraryRepository.findById(createUserRequest.getLibrary().getId());
             if (existingUser.isEmpty()) {
                 updateUserResponse.setStatusCode(404);
                 updateUserResponse.setMessage("User not found");
                 return updateUserResponse;
             }
-            if(existingLibrary.isEmpty()) {
-                updateUserResponse.setStatusCode(404);
-                updateUserResponse.setMessage("Library not found");
-                return updateUserResponse;
-            }
-
-            Library library = existingLibrary.get();
-            User userToUpdate = existingUser.get();
-            userToUpdate.setFirstName(createUserRequest.getFirstName());
-            userToUpdate.setLastName(createUserRequest.getLastName());
-            userToUpdate.setEmailAddress(createUserRequest.getEmailAddress());
-            userToUpdate.setPhoneNumber(createUserRequest.getPhoneNumber());
-            userToUpdate.setFineAmount(createUserRequest.getLastFineAmount());
-            userToUpdate.setLastFinePaidDate(createUserRequest.getLastFinePaidDate());
-            userToUpdate.setLibrary(library);
+            User userToUpdate = getUser(createUserRequest, existingUser);
             userRepository.save(userToUpdate);
             updateUserResponse.setStatusCode(200);
             updateUserResponse.setMessage("User updated successfully");
@@ -221,6 +203,19 @@ public class UserServiceImpl implements UserService {
             updateUserResponse.setMessage("Error updating user");
             return updateUserResponse;
         }
+    }
+
+    private static User getUser(CreateUserRequest createUserRequest, Optional<User> existingUser) {
+        Library library = new Library();
+        User userToUpdate = existingUser.get();
+        userToUpdate.setFirstName(createUserRequest.getFirstName());
+        userToUpdate.setLastName(createUserRequest.getLastName());
+        userToUpdate.setEmailAddress(createUserRequest.getEmailAddress());
+        userToUpdate.setPhoneNumber(createUserRequest.getPhoneNumber());
+        userToUpdate.setFineAmount(createUserRequest.getLastFineAmount());
+        userToUpdate.setLastFinePaidDate(createUserRequest.getLastFinePaidDate());
+        userToUpdate.setLibrary(library);
+        return userToUpdate;
     }
 
     @Override
@@ -239,6 +234,7 @@ public class UserServiceImpl implements UserService {
             deleteUserResponse.setMessage("User deleted successfully");
             return deleteUserResponse;
         } catch (Exception e) {
+            e.printStackTrace();
             deleteUserResponse.setStatusCode(500);
             deleteUserResponse.setMessage("Error deleting user");
             return deleteUserResponse;
@@ -246,23 +242,27 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public GetUserResponse getAllUsers() {
+    public GetUserResponse getAllUsers(Pageable pageable) {
         GetUserResponse getUserResponse = new GetUserResponse();
         try {
-            List<User> users = userRepository.findAll();
-            if (users.isEmpty()) {
-                getUserResponse.setStatusCode(404);
-                getUserResponse.setMessage("Users not found");
-                getUserResponse.setData(null);
-                return getUserResponse;
-            }
+            Page<User> userPage = userRepository.findAll(pageable);
+
+            List<User> userPageList = userPage.getContent();
+            Map<String, Object> responseData = new HashMap<>();
+            responseData.put("currentPage", userPage.getNumber());
+            responseData.put("pageSize",userPage.getSize());
+            responseData.put("totalElements",userPage.getTotalElements());
+            responseData.put("totalPages",userPage.getTotalPages());
+            responseData.put("hasNext",userPage.hasNext());
+            responseData.put("hasPrevious",userPage.hasPrevious());
+
             getUserResponse.setStatusCode(200);
             getUserResponse.setMessage("Users found successfully");
-            getUserResponse.setData(users);
+            getUserResponse.setData(responseData);
             return getUserResponse;
         } catch (Exception e) {
             getUserResponse.setStatusCode(500);
-            getUserResponse.setMessage("Unexpected error occur try again later!!");
+            getUserResponse.setMessage("Sorry, Library user fetch fail!!");
             return getUserResponse;
         }
     }

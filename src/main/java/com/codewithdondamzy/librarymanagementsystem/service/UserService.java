@@ -3,6 +3,7 @@ package com.codewithdondamzy.librarymanagementsystem.service;
 import com.codewithdondamzy.librarymanagementsystem.dtos.Request.*;
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.*;
 import com.codewithdondamzy.librarymanagementsystem.models.UserMembershipType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
 
 public interface UserService {
@@ -18,7 +19,7 @@ public interface UserService {
 
     DeleteUserResponse deleteUser(Long id);
 
-    GetUserResponse getAllUsers();
+    GetUserResponse getAllUsers(Pageable pageable);
 
     GetUserResponse borrowBookByBookTitle(String bookTitle, Authentication authentication);
 
