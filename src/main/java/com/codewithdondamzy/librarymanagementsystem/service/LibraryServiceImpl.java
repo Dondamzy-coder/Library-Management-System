@@ -157,13 +157,29 @@ public class LibraryServiceImpl implements LibraryService {
             Library library = libraryToSearch.get();
             getLibraryResponse.setStatusCode(200);
             getLibraryResponse.setMessage("Library found successfully");
-            getLibraryResponse.setLibrary(library);
+            getLibraryResponse.setData(library);
             return getGetLibraryResponse(getLibraryResponse, libraryToSearch);
         } catch (Exception e) {
             getLibraryResponse.setStatusCode(500);
             getLibraryResponse.setMessage("Invalid input!! No library with such name found");
             return getLibraryResponse;
         }
+    }
+
+    @Override
+    public GetLibraryResponse getAllLibraries() {
+        GetLibraryResponse getLibraryResponse = new GetLibraryResponse();
+        List<Library> libraryList = libraryRepository.findAll();
+        if(libraryList.isEmpty()){
+            getLibraryResponse.setStatusCode(400);
+            getLibraryResponse.setMessage("No libraries available");
+            return getLibraryResponse;
+        }
+        List<Library> libraries = libraryList;
+        getLibraryResponse.setStatusCode(200);
+        getLibraryResponse.setMessage("Libraries found successfully");
+        getLibraryResponse.setData(libraries);
+        return getLibraryResponse;
     }
 
     private GetLibraryResponse getGetLibraryResponse(GetLibraryResponse getLibraryResponse, Optional<Library> libraryToSearch) {
@@ -175,7 +191,7 @@ public class LibraryServiceImpl implements LibraryService {
         Library libraryToGet = libraryToSearch.get();
         getLibraryResponse.setStatusCode(200);
         getLibraryResponse.setMessage("Library found successfully");
-        getLibraryResponse.setLibrary(libraryToGet);
+        getLibraryResponse.setData(libraryToGet);
         return getLibraryResponse;
     }
 }

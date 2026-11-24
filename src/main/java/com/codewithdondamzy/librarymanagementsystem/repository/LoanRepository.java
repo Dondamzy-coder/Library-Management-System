@@ -25,4 +25,9 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
 
     Optional<Loan> findLoanByUser_UserNameAndBook_Id(String userName, Long bookId);
 
+    long countByIsReturnedBookFalse();
+
+    long countByIsReturnedBookFalseAndDueDateBefore(LocalDate now);
+
+    boolean existsByBook_IdAndIsReturnedBookFalse(Long bookId);
 }

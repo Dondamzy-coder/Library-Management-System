@@ -32,6 +32,9 @@ public class Book {
     private String isbn;
     @Enumerated(EnumType.STRING)
     private BookStatus status = BookStatus.AVAILABLE;
+    @ManyToOne
+    @JoinColumn(name = "registered_by_id")
+    private User registeredBy;
     private String edition;
     @ManyToOne
     @JsonBackReference("category-book")
@@ -42,6 +45,7 @@ public class Book {
     private String bookUUID;
     @ManyToOne
     @JoinColumn(name = "library_id")
+    @JsonBackReference("library-book")
     private Library library;
 
     @OneToMany(mappedBy = "book")

@@ -1,4 +1,4 @@
-package com.codewithdondamzy.librarymanagementsystem.Controller;
+package com.codewithdondamzy.librarymanagementsystem.controller;
 
 import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateLibraryCategoryRequest;
 import com.codewithdondamzy.librarymanagementsystem.service.LibraryCategoryService;

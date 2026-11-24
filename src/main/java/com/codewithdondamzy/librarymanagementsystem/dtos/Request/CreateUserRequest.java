@@ -24,10 +24,6 @@ public class CreateUserRequest {
     private String phoneNumber;
     private String username;
     private String password;
-    //    public Book book;
-//    private Double fineAmount;
-//    private Library library;
-//    private List<Book> browsingHistory;
     private UserMembershipType userMembershipType;
     @Enumerated(value = EnumType.STRING)
     private Boolean isPaidFine = false;
@@ -35,15 +31,7 @@ public class CreateUserRequest {
     private String lastFinePaidDate = null;
     @Enumerated(value = EnumType.STRING)
     private Double lastFineAmount = null;
-
-    public String getPassword() {
-            if (CreateUserRequest.isValidPassword(password))
-                return BCrypt.hashpw(password, BCrypt.gensalt());
-            else
-                throw new RuntimeException("password must contain at least one " +
-                        "capital letter, small letter and special characters");
-        }
-
+    private String libraryName;
 
     private static boolean isValidPassword(String password) {
         if(password == null) {

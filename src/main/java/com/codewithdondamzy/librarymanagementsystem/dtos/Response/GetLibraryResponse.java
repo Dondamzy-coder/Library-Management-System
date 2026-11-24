@@ -7,6 +7,6 @@ import lombok.Data;
 public class GetLibraryResponse {
     private int statusCode;
     private String message;
-    private Library library;
+    private Object data;
 
 }

@@ -9,6 +9,8 @@ import com.codewithdondamzy.librarymanagementsystem.models.*;
 import com.codewithdondamzy.librarymanagementsystem.repository.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 import java.time.LocalDate;
 import java.util.Optional;
@@ -22,6 +24,7 @@ public class LoanServiceImpl implements LoanService {
     private final LibraryCategoryRepository libraryCategoryRepository;
     private final UserRepository userRepository;
     private final FineRepository fineRepository;
+    private final LibraryRepository libraryRepository;
 
     public LoanServiceImpl(LoanRepository loanRepository, BookRepository bookRepository,
                            LibraryRepository libraryRepository, LibraryCategoryRepository libraryCategoryRepository, UserRepository userRepository, FineRepository fineRepository) {
@@ -30,6 +33,8 @@ public class LoanServiceImpl implements LoanService {
         this.libraryCategoryRepository = libraryCategoryRepository;
         this.userRepository = userRepository;
         this.fineRepository = fineRepository;
+        this.libraryRepository = libraryRepository;
+
     }
 
     @Override
@@ -52,8 +57,6 @@ public class LoanServiceImpl implements LoanService {
             Loan loan = Loan.builder()
                     .loanDate(LocalDate.now())
                     .returnDate(createLoanRequest.getReturnDate())
-                    .userFirstName(createLoanRequest.getUserName())
-                    .userLastName(createLoanRequest.getUserLastName())
                     .bookTitle(createLoanRequest.getBookTitle())
                     .loanUUID(UUID.randomUUID().toString())
                     .fineAmount(createLoanRequest.getFineAmount())
@@ -111,72 +114,193 @@ public class LoanServiceImpl implements LoanService {
     }
 
     @Override
-    public GetLoanResponse borrowBookById(Long id) {
-        GetLoanResponse getLoanResponse = new GetLoanResponse();
+    @Transactional
+    public GetLoanResponse borrowBookById(Long id, Long userId) {
+
+        GetLoanResponse response = new GetLoanResponse();
+
         try {
+
+            // 1. Find the book
             Optional<Book> book = bookRepository.findBookById(id);
+
             if (book.isEmpty()) {
-                getLoanResponse.setStatusCode(404);
-                getLoanResponse.setMessage("Book not found");
-                getLoanResponse.setBookToReturn(null);
-                return getLoanResponse;
+                response.setStatusCode(404);
+                response.setMessage("Book not found");
+                response.setBookToReturn(null);
+                return response;
             }
+
             Book bookToBorrow = book.get();
-            if (!bookToBorrow.isAvailable()) {
-                getLoanResponse.setStatusCode(400);
-                getLoanResponse.setMessage("Book borrowed already");
-                return getLoanResponse;
+
+            // 2. Find the student attempting to borrow the book
+            Optional<User> user = userRepository.findById(userId);
+
+            if (user.isEmpty()) {
+                response.setStatusCode(404);
+                response.setMessage("User not found");
+                return response;
             }
+
+            User userToBorrow = user.get();
+
+            // 3. Check whether the book is already borrowed
+            if (bookToBorrow.getStatus() == BookStatus.BORROWED) {
+                response.setStatusCode(409);
+                response.setMessage("Book has already been borrowed");
+                return response;
+            }
+
+            // 4. Check whether the book is reserved
+            if (bookToBorrow.getStatus() == BookStatus.RESERVED) {
+                // Check whether the current student made the reservation
+                if (bookToBorrow.getUser() == null
+                        || !bookToBorrow.getUser().getId().equals(userId)) {
+                    response.setStatusCode(409);
+                    response.setMessage(
+                            "This book is reserved by another student");
+                    return response;
+                }
+            }
+            // 5. Check whether the book is actually available
+            if (bookToBorrow.getStatus() == BookStatus.AVAILABLE
+                    && !bookToBorrow.isAvailable()) {
+                response.setStatusCode(409);
+                response.setMessage("Book is currently unavailable");
+                return response;
+            }
+
+            // 6. Create a new loan
             Loan loan = new Loan();
+
             loan.setBook(bookToBorrow);
-            loan.setUser(bookToBorrow.getUser());
+            loan.setBookTitle(bookToBorrow.getTitle());
+            loan.setUser(userToBorrow);
             loan.setLoanDate(LocalDate.now());
-            loan.setReturnDate(LocalDate.now().plusDays(5));
+            loan.setReturnDate(null);
+            loan.setDueDate(LocalDate.now().plusDays(14));
+            loan.setReturnedBook(false);
+            loan.setLoanUUID(UUID.randomUUID().toString());
+
+            // 7. Update the book status
+            bookToBorrow.setAvailable(false);
+            bookToBorrow.setStatus(BookStatus.BORROWED);
+
+            // Associate the book with its current borrower
+            bookToBorrow.setUser(userToBorrow);
+
+            // 8. Save the loan and book
+            loanRepository.save(loan);
             bookRepository.save(bookToBorrow);
-            getLoanResponse.setStatusCode(200);
-            getLoanResponse.setMessage("Book borrowed successfully");
-            getLoanResponse.setBookToReturn(bookToBorrow);
-            return getLoanResponse;
+
+            // 9. Return successful response
+            response.setStatusCode(200);
+            response.setMessage("Book borrowed successfully");
+            response.setBookToReturn(bookToBorrow);
+
+            return response;
 
         } catch (Exception e) {
+
             e.printStackTrace();
-            getLoanResponse.setStatusCode(400);
-            getLoanResponse.setMessage("Book with id " + id + " " +
-                    "already borrowed or book not available in the library");
-            return getLoanResponse;
+
+            // Ensure partial database changes are rolled back
+            TransactionAspectSupport.currentTransactionStatus()
+                    .setRollbackOnly();
+
+            response.setStatusCode(500);
+            response.setMessage(
+                    "Unable to borrow book. Please try again later");
+
+            return response;
         }
     }
 
     @Override
-    public GetLoanResponse returnBookByBookTitle(String bookTitle, Authentication authentication) {
-        GetLoanResponse getLoanResponse = new GetLoanResponse();
+    @Transactional
+    public GetLoanResponse returnBookByBookTitle(
+            String bookTitle, Authentication authentication) {
+        GetLoanResponse response = new GetLoanResponse();
         try {
+            // Get the authenticated user's username
             String userName = authentication.getName();
-            Optional<Book> myBook = bookRepository.findBookByTitle(bookTitle);
-            Optional<User> user = userRepository.findUserByUserName(userName);
-            if (myBook.isEmpty() || !BookStatus.BORROWED.equals(myBook.get().getStatus())) {
-                getLoanResponse.setStatusCode(404);
-                getLoanResponse.setMessage("Book not found");
-                return getLoanResponse;
-            }
-            User userToReturn = user.get();
-                if (!userToReturn.getId().equals(myBook.get().getUser().getId())) {
-                    getLoanResponse.setStatusCode(403);
-                    getLoanResponse.setMessage("You did not borrow this book");
-                    return getLoanResponse;
-                }
 
-            myBook.get().setStatus(BookStatus.AVAILABLE);
-                myBook.get().setUser(null);
-            userRepository.save(userToReturn);
-            bookRepository.save(myBook.get());
-            getLoanResponse.setStatusCode(200);
-            getLoanResponse.setMessage("Book returned successfully");
-            return getLoanResponse;
+            // Find the book
+            Optional<Book> myBook =
+                    bookRepository.findBookByTitle(bookTitle);
+            if (myBook.isEmpty()) {
+                response.setStatusCode(404);
+                response.setMessage("Book not found");
+                return response;
+            }
+
+            //  Find the authenticated user
+            Optional<User> user =
+                    userRepository.findUserByUserName(userName);
+            if (user.isEmpty()) {
+                response.setStatusCode(404);
+                response.setMessage("User not found");
+                return response;
+            }
+
+            Book bookToReturn = myBook.get();
+            User userToReturn = user.get();
+
+            //  Check whether the book is currently borrowed
+            if (bookToReturn.getStatus() != BookStatus.BORROWED) {
+
+                response.setStatusCode(409);
+                response.setMessage(
+                        "This book is not currently borrowed");
+                return response;
+            }
+
+            // Find the active loan belonging to this user and book
+            Optional<Loan> activeLoan =
+                    loanRepository.findActiveLoanByUserIdAndBookId(
+                            userToReturn.getId(),
+                            bookToReturn.getId()
+                    );
+
+            //  Verify ownership
+            if (activeLoan.isEmpty()) {
+                response.setStatusCode(403);
+                response.setMessage(
+                        "You do not have an active loan for this book");
+                return response;
+            }
+
+            // Update the loan record
+            Loan loanToReturn = activeLoan.get();
+
+            loanToReturn.setReturnedBook(true);
+            loanToReturn.setReturnDate(LocalDate.now());
+
+            loanRepository.save(loanToReturn);
+
+            // Update the book record
+            bookToReturn.setStatus(BookStatus.AVAILABLE);
+            bookToReturn.setAvailable(true);
+            bookToReturn.setUser(null);
+
+            bookRepository.save(bookToReturn);
+
+            // Return successful response
+            response.setStatusCode(200);
+            response.setMessage(
+                    "Book returned successfully");
+            return response;
+
         } catch (Exception e) {
-            getLoanResponse.setStatusCode(400);
-            getLoanResponse.setMessage("Book with id " + bookTitle + " not borrowed");
-            return getLoanResponse;
+            e.printStackTrace();
+
+            // Roll back database changes if an exception occurs
+            TransactionAspectSupport.currentTransactionStatus()
+                    .setRollbackOnly();
+            response.setStatusCode(500);
+            response.setMessage(
+                    "An error occurred while returning the book");
+            return response;
         }
     }
 
@@ -298,8 +422,6 @@ public class LoanServiceImpl implements LoanService {
                 loan.setBook(book);
                 loan.setUser(user);
                 loan.setBookTitle(book.getTitle());
-                loan.setUserFirstName(user.getFirstName());
-                loan.setUserLastName(user.getLastName());
                 loan.setLoanDate(LocalDate.now());
                 loan.setReturnDate(LocalDate.now().plusDays(10));
                 loan.setFineAmount(0.0);

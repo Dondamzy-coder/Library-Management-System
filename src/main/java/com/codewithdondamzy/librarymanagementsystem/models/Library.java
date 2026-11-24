@@ -26,6 +26,7 @@ public class Library {
     @JsonManagedReference("library-category")
     private List<LibraryCategory> libraryCategory;
     @OneToMany(mappedBy = "library", cascade = CascadeType.ALL)
+    @JsonManagedReference("library-book")
     private List<Book> books;
     @OneToMany(cascade = CascadeType.ALL)
     @JoinColumn(name = "Library_id")

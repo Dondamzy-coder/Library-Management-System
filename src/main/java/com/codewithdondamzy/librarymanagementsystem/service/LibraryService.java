@@ -18,4 +18,5 @@ public interface LibraryService {
     GetLibraryResponse getLibraryByName(String libraryName);
 
 
+    GetLibraryResponse getAllLibraries();
 }

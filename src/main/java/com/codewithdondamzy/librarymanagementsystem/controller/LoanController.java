@@ -1,10 +1,9 @@
-package com.codewithdondamzy.librarymanagementsystem.Controller;
+package com.codewithdondamzy.librarymanagementsystem.controller;
 
 import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateLoanRequest;
 import com.codewithdondamzy.librarymanagementsystem.service.LoanService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.AuthenticatedPrincipal;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,10 +30,10 @@ public class LoanController {
         return ResponseEntity.ok(loanService.getLoanById(id));
     }
 
-    @PreAuthorize("hasAuthority('STUDENT')")
-    @GetMapping("/borrowBookById/{id}")
-    public ResponseEntity<?> borrowBookById(@PathVariable Long id) {
-        return ResponseEntity.ok(loanService.borrowBookById(id));
+    @PreAuthorize("hasAnyAuthority('STUDENT','LIBRARIAN')")
+    @PostMapping("/borrowBookById/{id}/{userId}")
+    public ResponseEntity<?> borrowBookById(@PathVariable Long id,@PathVariable Long userId) {
+        return ResponseEntity.ok(loanService.borrowBookById(id,userId));
     }
 
     @PreAuthorize("hasAuthority('STUDENT')")

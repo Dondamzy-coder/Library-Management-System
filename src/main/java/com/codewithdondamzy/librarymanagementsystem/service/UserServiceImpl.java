@@ -17,6 +17,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -40,9 +41,10 @@ public class UserServiceImpl implements UserService {
     private final UserDetailsService userDetailsService;
     private final LibraryCategoryRepository libraryCategoryRepository;
     private final FineRepository fineRepository;
+    private final PasswordEncoder passwordEncoder;
 //    private final EmailValidator emailValidator;
 
-    public UserServiceImpl(UserRepository userRepository, BookRepository bookRepository, LoanRepository loanRepository, AppConfig appConfig, EmailService emailService, LibraryRepository libraryRepository, LibraryRepository libraryRepository1, JwtService jwtService, AuthenticationManager authenticationManager, UserDetailsService userDetailsService, LibraryCategoryRepository libraryCategoryRepository, FineRepository fineRepository) {
+    public UserServiceImpl(UserRepository userRepository, BookRepository bookRepository, LoanRepository loanRepository, AppConfig appConfig, EmailService emailService, LibraryRepository libraryRepository, LibraryRepository libraryRepository1, JwtService jwtService, AuthenticationManager authenticationManager, UserDetailsService userDetailsService, LibraryCategoryRepository libraryCategoryRepository, FineRepository fineRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.bookRepository = bookRepository;
         this.loanRepository = loanRepository;
@@ -56,6 +58,7 @@ public class UserServiceImpl implements UserService {
         this.userDetailsService = userDetailsService;
         this.libraryCategoryRepository = libraryCategoryRepository;
         this.fineRepository = fineRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -63,16 +66,18 @@ public class UserServiceImpl implements UserService {
         CreateUserResponse createUserResponse = new CreateUserResponse();
         Optional<User> userToCreate =
                 userRepository.findUserByEmailAddress(createUserRequest.getEmailAddress());
-//        if(!emailValidator.test(createUserRequest.getEmailAddress())) {
-//            throw new IllegalStateException("Email address " + createUserRequest.getEmailAddress() +
-//                    " is invalid");
-//        }
+
         if (userToCreate.isPresent()) {
             createUserResponse.setStatusCode(400);
             createUserResponse.setMessage("User with this email address already exists");
             return createUserResponse;
         }
-        Library library = new Library();
+        Optional<Library> library = libraryRepository.findLibrariesByLibraryName(createUserRequest.getLibraryName());
+        if (library.isEmpty()) {
+            createUserResponse.setStatusCode(404);
+            createUserResponse.setMessage("Library not found");
+            return createUserResponse;
+        }
 //        String encryptPassword = appConfig.passwordEncoder().encode(createUserRequest.getPassword());
         User user = User.builder()
                 .emailAddress(createUserRequest.getEmailAddress())
@@ -82,11 +87,12 @@ public class UserServiceImpl implements UserService {
                 .lastFineAmount(createUserRequest.getLastFineAmount())
                 .phoneNumber(createUserRequest.getPhoneNumber())
                 .userName(createUserRequest.getUsername())
-                .password(createUserRequest.getPassword())
-                .userMembershipType(UserMembershipType.STAFF)
+                .password(passwordEncoder.encode(createUserRequest.getPassword()))
+                .userMembershipType(createUserRequest.getUserMembershipType() != null ?
+                        createUserRequest.getUserMembershipType() : UserMembershipType.STAFF)
                 .isPaidFine(false)
                 .lastFinePaidDate(createUserRequest.getLastFinePaidDate())
-                .library(library)
+                .library(library.get())
                 .build();
         userRepository.save(user);
 //        emailService.sendEmail(user.getEmailAddress(), user.getFirstName(), "879014");
@@ -129,6 +135,7 @@ public class UserServiceImpl implements UserService {
             String otp = jwtService.generateOtp();
             // 🎟️ Generate JWT token
             System.out.println("User Membership Type: " + loggedInUser.getUserMembershipType());
+            System.out.println("Raw password: " + createUserLoginRequest.getPassword());
             String token = jwtService.generateToken(new UserPrincipal(loggedInUser));
             createUserResponse.setStatusCode(200);
             createUserResponse.setMessage("Login successful!");
@@ -174,7 +181,6 @@ public class UserServiceImpl implements UserService {
             return getUserResponse;
         }
         User userToGet = user.get();
-        userRepository.save(userToGet);
         getUserResponse.setStatusCode(200);
         getUserResponse.setMessage("User found successfully");
         getUserResponse.setUser(userToGet);
@@ -249,6 +255,7 @@ public class UserServiceImpl implements UserService {
 
             List<User> userPageList = userPage.getContent();
             Map<String, Object> responseData = new HashMap<>();
+            responseData.put("users", userPageList);
             responseData.put("currentPage", userPage.getNumber());
             responseData.put("pageSize",userPage.getSize());
             responseData.put("totalElements",userPage.getTotalElements());
@@ -298,8 +305,6 @@ public class UserServiceImpl implements UserService {
             loan.setReturnDate(LocalDate.now().plusDays(3));
             loan.setLoanUUID(UUID.randomUUID().toString());
             loan.setBookTitle(bookToBorrow.getTitle());
-            loan.setUserFirstName(user.getFirstName());
-            loan.setUserLastName(user.getLastName());
             loan.setFineAmount(user.getFineAmount());
             loan.setLibraryCategory(String.valueOf(bookToBorrow.getCategory()));
             loan.setReturnedBook(false);

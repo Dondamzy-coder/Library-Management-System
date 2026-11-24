@@ -1,11 +1,11 @@
-package com.codewithdondamzy.librarymanagementsystem.Controller;
+package com.codewithdondamzy.librarymanagementsystem.controller;
 
 import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateBookRequest;
 import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateLibraryCategoryRequest;
-import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateUserRequest;
 import com.codewithdondamzy.librarymanagementsystem.service.BookService;
 import com.codewithdondamzy.librarymanagementsystem.service.LibraryCategoryService;
 import com.codewithdondamzy.librarymanagementsystem.service.UserService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -24,8 +24,15 @@ public class BookController {
     }
 
     @PostMapping("/createBook")
-    public ResponseEntity<?> createBook(@RequestBody CreateBookRequest createBookRequest,CreateLibraryCategoryRequest createLibraryCategoryRequest) {
-        return ResponseEntity.ok(bookService.createBook(createBookRequest,createLibraryCategoryRequest));
+    public ResponseEntity<?> createBook(
+           @Valid @RequestBody CreateBookRequest createBookRequest) {
+
+        CreateLibraryCategoryRequest categoryRequest =
+                new CreateLibraryCategoryRequest();
+
+        return ResponseEntity.ok(
+                bookService.createBook(createBookRequest, categoryRequest)
+        );
     }
 
 //    @GetMapping("/getBookById/{id}")
@@ -49,6 +56,12 @@ public class BookController {
         return ResponseEntity.ok(userService.viewAvailableBooks());
     }
 
+    @PreAuthorize("hasAnyAuthority('STUDENT','LIBRARIAN','STAFF')")
+    @GetMapping("/viewAllBooks")
+    public ResponseEntity<?> viewAllBooks() {
+        return ResponseEntity.ok(bookService.viewAllBooks());
+        }
+
     @GetMapping("/searchBook")
     public ResponseEntity<?> searchBook(@RequestParam String keyword) {
         return ResponseEntity.ok(bookService.searchBook(keyword));
@@ -59,11 +72,6 @@ public class BookController {
     public ResponseEntity<?> searchBookByAuthorName(@RequestParam String authorName) {
         return ResponseEntity.ok(bookService.searchBookByKeyword(authorName));
     }
-
-//    @GetMapping("/getBookStatus/{id}")
-//    public ResponseEntity<?> getBookStatus(@PathVariable Long id) {
-//        return ResponseEntity.ok(bookService.getBookStatus(id));
-//    }
 
     @PreAuthorize("hasAuthority('LIBRARIAN')")
     @GetMapping("/reserveBook/{id}/{userId}")

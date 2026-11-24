@@ -20,12 +20,12 @@ public class Loan {
     private String bookTitle;
     private LocalDate loanDate;
     private LocalDate returnDate;
-    private String userFirstName;
-    private String userLastName;
+    private LocalDate dueDate;
     @ManyToOne
     @JoinColumn(name = "user_id")
     private User user;
     @ManyToOne
+    @JoinColumn(name = "Book_id")
     private Book book;
     private String libraryCategory;
     private double fineAmount = 5000;

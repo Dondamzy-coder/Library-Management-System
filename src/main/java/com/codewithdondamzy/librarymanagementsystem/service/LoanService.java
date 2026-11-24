@@ -14,7 +14,7 @@ public interface LoanService {
 
     GetLoanResponse getLoanById(Long id);
 
-    GetLoanResponse borrowBookById(Long id);
+    GetLoanResponse borrowBookById(Long id,Long userId);
 
     GetLoanResponse returnBookByBookTitle(String bookTitle, Authentication authentication);
 

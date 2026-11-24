@@ -1,4 +1,4 @@
-package com.codewithdondamzy.librarymanagementsystem.Controller;
+package com.codewithdondamzy.librarymanagementsystem.controller;
 
 import com.codewithdondamzy.librarymanagementsystem.dtos.Request.CreateLibraryRequest;
 import com.codewithdondamzy.librarymanagementsystem.service.LibraryService;
@@ -26,6 +26,10 @@ public class LibraryController {
         return ResponseEntity.ok(libraryService.getLibrary(id));
     }
 
+    @GetMapping("/getAllLibraries")
+    public ResponseEntity<?> getAllLibraries() {
+        return ResponseEntity.ok(libraryService.getAllLibraries());
+    }
     @PreAuthorize("hasAnyAuthority('LIBRARIAN','STUDENT')")
     @GetMapping("/getLibraryByName")
     public ResponseEntity<?> getLibraryByName(@RequestParam String libraryName) {

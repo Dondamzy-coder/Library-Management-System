@@ -10,6 +10,8 @@ public interface BookService {
 
     GetBookResponse getBookById(Long id);
 
+    GetBookResponse viewAllBooks();
+
     UpdateBookResponse updateBookById(CreateBookRequest createBookRequest,Long id);
 
     DeleteBookResponse deleteBook( Long id);

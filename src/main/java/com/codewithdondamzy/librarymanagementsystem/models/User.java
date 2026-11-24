@@ -27,6 +27,7 @@ public class User {
     @Column(unique = true,nullable = false)
     private String userName;
     private String phoneNumber;
+    @JsonIgnore
     private String password;
     @ManyToOne
     @JoinColumn(name = "Library_id")

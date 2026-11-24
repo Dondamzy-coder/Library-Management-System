@@ -7,6 +7,5 @@ import lombok.Data;
 public class CreateUserLoginRequest {
     @NotBlank(message = "This field is mandatory")
     private String username;
-//    private String email;
     private String password;
 }

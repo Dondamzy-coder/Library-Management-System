@@ -1,23 +1,17 @@
-package com.codewithdondamzy.librarymanagementsystem.Controller;
+package com.codewithdondamzy.librarymanagementsystem.controller;
 
 import com.codewithdondamzy.librarymanagementsystem.dtos.Request.*;
-import com.codewithdondamzy.librarymanagementsystem.dtos.Response.DeleteBookResponse;
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.DeleteUserResponse;
 import com.codewithdondamzy.librarymanagementsystem.dtos.Response.GetUserResponse;
-import com.codewithdondamzy.librarymanagementsystem.models.Book;
-import com.codewithdondamzy.librarymanagementsystem.models.User;
 import com.codewithdondamzy.librarymanagementsystem.models.UserMembershipType;
 import com.codewithdondamzy.librarymanagementsystem.service.BookService;
 import com.codewithdondamzy.librarymanagementsystem.service.UserService;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/LibraryMgtSysTest")
@@ -29,7 +23,8 @@ public class UserController {
         this.userService = userService;
         this.bookService = bookService;
     }
-    @PreAuthorize("permitAll()")
+
+    @PreAuthorize("hasAuthority('STAFF') or hasAuthority('LIBRARIAN') or hasAuthority('ADMIN')")
     @PostMapping("/createUser")
     public ResponseEntity<?> createUser(@RequestBody CreateUserRequest createUserRequest) {
         return ResponseEntity.ok(userService.createUser(createUserRequest));
@@ -37,6 +32,7 @@ public class UserController {
 
     @PostMapping("/loginUser")
     public ResponseEntity<?> loginUser(@Valid @RequestBody CreateUserLoginRequest createUserLoginRequestRequest) {
+        System.out.println("LOGIN CONTROLLER HIT");
         return ResponseEntity.ok(userService.userLogin(createUserLoginRequestRequest));
     }
 
@@ -51,7 +47,7 @@ public class UserController {
         return ResponseEntity.ok(userService.getUserById(id));
     }
 
-    @PreAuthorize("hasAuthority('LIBRARIAN')")
+    @PreAuthorize("hasAnyAuthority('LIBRARIAN','STAFF')")
     @GetMapping("/getAllUsers")
     public ResponseEntity<?> getAllUsers(Pageable pageable) {
         return ResponseEntity.ok(userService.getAllUsers(pageable));

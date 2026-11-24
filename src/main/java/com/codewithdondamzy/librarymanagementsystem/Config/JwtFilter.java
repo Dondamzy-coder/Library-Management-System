@@ -35,13 +35,14 @@ public class JwtFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
 
 //  skip JWT check for public endpoints
-        if (path.startsWith("/LibraryMgtSysTest/createUser")
-                || path.startsWith("/LibraryMgtSysTest/loginUser")
+        if (path.startsWith("/LibraryMgtSysTest/loginUser")
                 || path.startsWith("/LibraryMgtSysTest/createBook")
+                || path.startsWith("/LibraryMgtSysTest/dashboardStat")
                 || path.startsWith("/LibraryMgtSysTest/createFine")
                 || path.startsWith("/LibraryMgtSysTest/createLibraryCategory")
                 || path.startsWith("/LibraryMgtSysTest/createLibrary")
-                || path.startsWith("/LibraryMgtSysTest/createLibrarian")) {
+                || path.startsWith("/LibraryMgtSysTest/createLibrarian")
+                || path.startsWith("/LibraryMgtSysTest/getAllLibraries")) {
             filterChain.doFilter(request, response); // this allows access to the request
             return; // stop here, no token check
         }
